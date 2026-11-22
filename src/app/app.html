@@ -1,0 +1,185 @@
+<tui-root>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <img class="brand-icon" src="logo.svg" alt="" />
+      <span class="brand-name">Т-Путешествия</span>
+      <tui-avatar class="profile-avatar" [src]="userInitial" [round]="true" size="m"
+        role="img" [attr.aria-label]="'Личный кабинет' + (userName.trim() ? ': ' + userName.trim() : '')"
+        title="Личный кабинет" />
+    </div>
+  </header>
+
+  <div class="page">
+    <main class="workspace">
+      <section class="trip">
+        <div class="panel">
+          <h1>Соберите свою поездку</h1>
+
+          <p class="description">
+            Выберите нужные компоненты и заполните данные.
+            Мы соберём для вас единый заказ и отправим его на бронирование.
+          </p>
+
+            <h2>Компоненты поездки</h2>
+            <p class="muted">Все услуги включены. Галочка имитирует отказ в бронировании.</p>
+
+            <section class="service-card service-card_flight" aria-labelledby="flight-title">
+              <input class="flight-toggle" tuiCheckbox type="checkbox" size="s"
+                aria-label="Имитировать отказ: Авиабилеты" [(ngModel)]="flightChecked" />
+              <div class="flight-icon" aria-hidden="true">
+                <img src="plane.svg" alt="" />
+              </div>
+              <div class="service-info">
+                <h3 id="flight-title">Авиабилеты</h3>
+                <p>Города, даты, пассажиры</p>
+              </div>
+              <button type="button" class="service-summary" [attr.aria-expanded]="flightOpen"
+                aria-controls="flight-settings" (click)="flightOpen = !flightOpen">
+                <span class="service-summary-text">
+                  <span>{{ departureCity || 'Откуда' }} → {{ arrivalCity || 'Куда' }}</span>
+                  <small>{{ dateLabel(departureDate) }}{{ roundTrip ? ' – ' + dateLabel(returnDate) : '' }} · {{ quantityLabel(passengers, ['пассажир', 'пассажира', 'пассажиров']) }}</small>
+                </span>
+                <img src="services/chevron.svg" alt="" [class.expanded]="flightOpen" />
+              </button>
+              <div id="flight-settings" class="service-settings" [hidden]="!flightOpen">
+                <div class="flight-field">
+                  <label for="departure-city">Откуда</label>
+                  <tui-textfield [class.field-invalid]="!!errors['departure-city']" tuiChevron tuiTextfieldSize="s" [tuiTextfieldCleaner]="false">
+                    <input id="departure-city" aria-required="true" [attr.aria-invalid]="errors['departure-city'] ? true : null" [attr.aria-describedby]="errors['departure-city'] ? 'departure-city-error' : null" tuiSelect placeholder="Город"
+                      [(ngModel)]="departureCity" />
+<tui-data-list-wrapper new *tuiTextfieldDropdown [items]="cities" />
+                  </tui-textfield>
+@if (errors['departure-city']) { <p class="field-error" id="departure-city-error">{{ errors['departure-city'] }}</p> }
+                </div>
+                <div class="flight-field">
+                  <label for="arrival-city">Куда</label>
+                  <tui-textfield [class.field-invalid]="!!errors['arrival-city']" tuiChevron tuiTextfieldSize="s" [tuiTextfieldCleaner]="false">
+                    <input id="arrival-city" aria-required="true" [attr.aria-invalid]="errors['arrival-city'] ? true : null" [attr.aria-describedby]="errors['arrival-city'] ? 'arrival-city-error' : null" tuiSelect placeholder="Город"
+                      [ngModel]="arrivalCity" (ngModelChange)="setArrivalCity($event)" />
+<tui-data-list-wrapper new *tuiTextfieldDropdown [items]="cities" />
+                  </tui-textfield>
+@if (errors['arrival-city']) { <p class="field-error" id="arrival-city-error">{{ errors['arrival-city'] }}</p> }
+                </div>
+                <div class="flight-field">
+                  <label for="departure-date">Дата вылета</label>
+                  <tui-textfield [class.field-invalid]="!!errors['departure-date']" tuiChevron tuiTextfieldSize="s" [tuiTextfieldCleaner]="false">
+                    <input id="departure-date" aria-required="true" [attr.aria-invalid]="errors['departure-date'] ? true : null" [attr.aria-describedby]="errors['departure-date'] ? 'departure-date-error' : null" tuiInputDate placeholder="Дата" [ngModel]="departureDate"
+                      (ngModelChange)="setDepartureDate($event)" [min]="today"  />
+                    <tui-calendar *tuiTextfieldDropdown />
+                  </tui-textfield>
+@if (errors['departure-date']) { <p class="field-error" id="departure-date-error">{{ errors['departure-date'] }}</p> }
+                </div>
+                <div class="flight-field">
+                  <label for="passengers">Пассажиры</label>
+                  <tui-textfield [class.field-invalid]="!!errors['passengers']" tuiTextfieldSize="s" [tuiTextfieldCleaner]="false" [tuiNumberFormat]="{precision: 0}"><input id="passengers" aria-required="true" [attr.aria-invalid]="errors['passengers'] ? true : null" [attr.aria-describedby]="errors['passengers'] ? 'passengers-error' : null" tuiInputNumber [(ngModel)]="passengers" [min]="1" [max]="50" placeholder="1–50" /></tui-textfield>
+@if (errors['passengers']) { <p class="field-error" id="passengers-error">{{ errors['passengers'] }}</p> }
+                </div>
+                <label class="return-toggle">
+                  <input tuiCheckbox type="checkbox" size="s" [(ngModel)]="roundTrip" />
+                  Нужен обратный билет
+                </label>
+                @if (roundTrip) {
+                  <div class="flight-field">
+                    <label for="return-date">Дата возвращения</label>
+                    <tui-textfield [class.field-invalid]="!!errors['return-date']" tuiChevron tuiTextfieldSize="s" [tuiTextfieldCleaner]="false">
+                      <input id="return-date" aria-required="true" [attr.aria-invalid]="errors['return-date'] ? true : null" [attr.aria-describedby]="errors['return-date'] ? 'return-date-error' : null" tuiInputDate placeholder="Дата"
+                        [(ngModel)]="returnDate" [min]="departureDate || today" />
+                      <tui-calendar *tuiTextfieldDropdown />
+                    </tui-textfield>
+@if (errors['return-date']) { <p class="field-error" id="return-date-error">{{ errors['return-date'] }}</p> }
+                  </div>
+                }
+                <button class="service-done" tuiButton size="s" type="button" (click)="flightOpen = false">Готово</button>
+              </div>
+            </section>
+            <section class="service-card service-card_hotel" aria-labelledby="hotel-title">
+  <input class="flight-toggle" tuiCheckbox type="checkbox" size="s" aria-label="Имитировать отказ: Отель" [(ngModel)]="hotelChecked" />
+  <div class="service-icon" aria-hidden="true">
+    <img class="service-circle" src="services/hotel-circle.svg" alt="" />
+    <img class="service-symbol" src="services/hotel.svg" alt="" />
+  </div>
+  <div class="service-info"><h3 id="hotel-title">Отель</h3><p>Город, даты, количество гостей</p></div>
+  <button type="button" class="service-summary" [attr.aria-expanded]="hotelOpen" aria-controls="hotel-settings" (click)="hotelOpen = !hotelOpen">
+    <span class="service-summary-text"><span>{{ hotelName || hotelCity || 'Отель' }}</span><small>{{ dateLabel(checkIn) }} – {{ dateLabel(checkOut) }} · {{ quantityLabel(guests, ['гость', 'гостя', 'гостей']) }}</small></span>
+    <img src="services/chevron.svg" alt="" [class.expanded]="hotelOpen" />
+  </button>
+  <div id="hotel-settings" class="service-settings" [hidden]="!hotelOpen">
+    <div class="flight-field"><label for="hotel-city">Город</label><tui-textfield [class.field-invalid]="!!errors['hotel-city']" tuiChevron tuiTextfieldSize="s" [tuiTextfieldCleaner]="false"><input id="hotel-city" aria-required="true" [attr.aria-invalid]="errors['hotel-city'] ? true : null" [attr.aria-describedby]="errors['hotel-city'] ? 'hotel-city-error' : null" tuiSelect [ngModel]="hotelCity" (ngModelChange)="setHotelCity($event)" placeholder="Выберите" />
+<tui-data-list-wrapper new *tuiTextfieldDropdown [items]="cities" /></tui-textfield>
+@if (errors['hotel-city']) { <p class="field-error" id="hotel-city-error">{{ errors['hotel-city'] }}</p> }</div>
+<div class="flight-field"><label for="hotel-name">Отель</label><tui-textfield [class.field-invalid]="!!errors['hotel-name']" tuiTextfieldSize="s" [tuiTextfieldCleaner]="false"><input id="hotel-name" aria-required="true" [attr.aria-invalid]="errors['hotel-name'] ? true : null" [attr.aria-describedby]="errors['hotel-name'] ? 'hotel-name-error' : null" tuiTextfield [ngModel]="hotelName" (ngModelChange)="setHotelName($event)" placeholder="Название отеля" /></tui-textfield>
+@if (errors['hotel-name']) { <p class="field-error" id="hotel-name-error">{{ errors['hotel-name'] }}</p> }</div>
+<div class="flight-field"><label for="check-in">Заезд</label><tui-textfield [class.field-invalid]="!!errors['check-in']" tuiChevron tuiTextfieldSize="s" [tuiTextfieldCleaner]="false"><input id="check-in" aria-required="true" [attr.aria-invalid]="errors['check-in'] ? true : null" [attr.aria-describedby]="errors['check-in'] ? 'check-in-error' : null" tuiInputDate [ngModel]="checkIn" (ngModelChange)="setCheckIn($event)" [min]="today" placeholder="Дата" /><tui-calendar *tuiTextfieldDropdown /></tui-textfield>
+@if (errors['check-in']) { <p class="field-error" id="check-in-error">{{ errors['check-in'] }}</p> }</div>
+<div class="flight-field"><label for="check-out">Выезд</label><tui-textfield [class.field-invalid]="!!errors['check-out']" tuiChevron tuiTextfieldSize="s" [tuiTextfieldCleaner]="false"><input id="check-out" aria-required="true" [attr.aria-invalid]="errors['check-out'] ? true : null" [attr.aria-describedby]="errors['check-out'] ? 'check-out-error' : null" tuiInputDate [(ngModel)]="checkOut" [min]="earliestCheckOut" placeholder="Дата" /><tui-calendar *tuiTextfieldDropdown /></tui-textfield>
+@if (errors['check-out']) { <p class="field-error" id="check-out-error">{{ errors['check-out'] }}</p> }</div>
+<div class="flight-field"><label for="hotel-guests">Гости</label><tui-textfield [class.field-invalid]="!!errors['hotel-guests']" tuiTextfieldSize="s" [tuiTextfieldCleaner]="false" [tuiNumberFormat]="{precision: 0}"><input id="hotel-guests" aria-required="true" [attr.aria-invalid]="errors['hotel-guests'] ? true : null" [attr.aria-describedby]="errors['hotel-guests'] ? 'hotel-guests-error' : null" tuiInputNumber [(ngModel)]="guests" [min]="1" [max]="50" placeholder="1–50" /></tui-textfield>
+@if (errors['hotel-guests']) { <p class="field-error" id="hotel-guests-error">{{ errors['hotel-guests'] }}</p> }</div>
+    <button class="service-done" tuiButton size="s" type="button" (click)="hotelOpen = false">Готово</button>
+  </div>
+</section>
+            <section class="service-card service-card_insurance" aria-labelledby="insurance-title">
+  <input class="flight-toggle" tuiCheckbox type="checkbox" size="s" aria-label="Имитировать отказ: Страховка" [(ngModel)]="insuranceChecked" />
+  <div class="service-icon" aria-hidden="true">
+    <img class="service-circle" src="services/insurance-circle.svg" alt="" />
+    <img class="service-symbol" src="services/insurance.svg" alt="" />
+  </div>
+  <div class="service-info"><h3 id="insurance-title">Страховка</h3><p>Тип страховки</p></div>
+  <tui-textfield [class.field-invalid]="!!errors['insurance-type']" class="insurance-select" tuiChevron tuiTextfieldSize="m" [tuiTextfieldCleaner]="false">
+    <input id="insurance-type" aria-required="true" [attr.aria-invalid]="errors['insurance-type'] ? true : null" [attr.aria-describedby]="errors['insurance-type'] ? 'insurance-type-error' : null" tuiSelect aria-label="Тип страховки"
+      [(ngModel)]="insuranceType" />
+<tui-data-list-wrapper new *tuiTextfieldDropdown [items]="insuranceTypes" />
+  </tui-textfield>
+@if (errors['insurance-type']) { <p class="field-error" id="insurance-type-error">{{ errors['insurance-type'] }}</p> }
+</section>
+            <section class="service-card service-card_transfer" aria-labelledby="transfer-title">
+  <input class="flight-toggle" tuiCheckbox type="checkbox" size="s" aria-label="Имитировать отказ: Трансфер" [(ngModel)]="transferChecked" />
+  <div class="service-icon" aria-hidden="true">
+    <img class="service-circle" src="services/transfer-circle.svg" alt="" />
+    <img class="service-symbol" src="services/transfer.svg" alt="" />
+  </div>
+  <div class="service-info"><h3 id="transfer-title">Трансфер</h3><p>Аэропорт, отель, время</p></div>
+  <button type="button" class="service-summary" [attr.aria-expanded]="transferOpen" aria-controls="transfer-settings" (click)="transferOpen = !transferOpen">
+    <span class="service-summary-text"><span>{{ transferRoute }}</span><small>{{ dateLabel(transferDate) }}{{ transferTime ? ' · ' + transferTime : '' }} · {{ quantityLabel(cars, ['машина', 'машины', 'машин']) }}</small></span>
+    <img src="services/chevron.svg" alt="" [class.expanded]="transferOpen" />
+  </button>
+  <div id="transfer-settings" class="service-settings" [hidden]="!transferOpen">
+    <div class="flight-field"><label for="transfer-route">Маршрут</label><tui-textfield [class.field-invalid]="!!errors['transfer-route']" tuiChevron tuiTextfieldSize="s" [tuiTextfieldCleaner]="false"><input id="transfer-route" aria-required="true" [attr.aria-invalid]="errors['transfer-route'] ? true : null" [attr.aria-describedby]="errors['transfer-route'] ? 'transfer-route-error' : null" tuiSelect [(ngModel)]="transferRoute" placeholder="Выберите" />
+<tui-data-list-wrapper new *tuiTextfieldDropdown [items]="transferRoutes" /></tui-textfield>
+@if (errors['transfer-route']) { <p class="field-error" id="transfer-route-error">{{ errors['transfer-route'] }}</p> }</div>
+<div class="flight-field"><label for="transfer-airport">Аэропорт</label><tui-textfield [class.field-invalid]="!!errors['transfer-airport']" tuiTextfieldSize="s" [tuiTextfieldCleaner]="false"><input id="transfer-airport" aria-required="true" [attr.aria-invalid]="errors['transfer-airport'] ? true : null" [attr.aria-describedby]="errors['transfer-airport'] ? 'transfer-airport-error' : null" tuiTextfield [(ngModel)]="airport" placeholder="Название аэропорта" /></tui-textfield>
+@if (errors['transfer-airport']) { <p class="field-error" id="transfer-airport-error">{{ errors['transfer-airport'] }}</p> }</div>
+<div class="flight-field"><label for="transfer-hotel">Отель</label><tui-textfield [class.field-invalid]="!!errors['transfer-hotel']" tuiTextfieldSize="s" [tuiTextfieldCleaner]="false"><input id="transfer-hotel" aria-required="true" [attr.aria-invalid]="errors['transfer-hotel'] ? true : null" [attr.aria-describedby]="errors['transfer-hotel'] ? 'transfer-hotel-error' : null" tuiTextfield [ngModel]="transferHotel" (ngModelChange)="setTransferHotel($event)" placeholder="Название или адрес" /></tui-textfield>
+@if (errors['transfer-hotel']) { <p class="field-error" id="transfer-hotel-error">{{ errors['transfer-hotel'] }}</p> }</div>
+<div class="flight-field"><label for="transfer-date">Дата</label><tui-textfield [class.field-invalid]="!!errors['transfer-date']" tuiChevron tuiTextfieldSize="s" [tuiTextfieldCleaner]="false"><input id="transfer-date" aria-required="true" [attr.aria-invalid]="errors['transfer-date'] ? true : null" [attr.aria-describedby]="errors['transfer-date'] ? 'transfer-date-error' : null" tuiInputDate [(ngModel)]="transferDate" [min]="today" placeholder="Дата" /><tui-calendar *tuiTextfieldDropdown /></tui-textfield>
+@if (errors['transfer-date']) { <p class="field-error" id="transfer-date-error">{{ errors['transfer-date'] }}</p> }</div>
+<div class="flight-field"><label for="transfer-time">Время</label><tui-textfield [class.field-invalid]="!!errors['transfer-time']" tuiTextfieldSize="s" [tuiTextfieldCleaner]="false"><input id="transfer-time" aria-required="true" [attr.aria-invalid]="errors['transfer-time'] ? true : null" [attr.aria-describedby]="errors['transfer-time'] ? 'transfer-time-error' : null" tuiTextfield type="time" [(ngModel)]="transferTime" /></tui-textfield>
+@if (errors['transfer-time']) { <p class="field-error" id="transfer-time-error">{{ errors['transfer-time'] }}</p> }</div>
+<div class="flight-field"><label for="transfer-cars">Машины</label><tui-textfield [class.field-invalid]="!!errors['transfer-cars']" tuiTextfieldSize="s" [tuiTextfieldCleaner]="false" [tuiNumberFormat]="{precision: 0}"><input id="transfer-cars" aria-required="true" [attr.aria-invalid]="errors['transfer-cars'] ? true : null" [attr.aria-describedby]="errors['transfer-cars'] ? 'transfer-cars-error' : null" tuiInputNumber [(ngModel)]="cars" [min]="1" [max]="50" placeholder="1–50" /></tui-textfield>
+@if (errors['transfer-cars']) { <p class="field-error" id="transfer-cars-error">{{ errors['transfer-cars'] }}</p> }</div>
+    <button class="service-done" tuiButton size="s" type="button" (click)="transferOpen = false">Готово</button>
+  </div>
+</section>
+            @if (orderError && submitted && hasErrors) { <p class="order-error" role="alert">{{ orderError }}</p> }
+            <button class="trip-submit" tuiButton type="button" (click)="createOrder()">Готово</button>
+          </div>
+
+        <app-recent-orders [orders]="orders" [selectedId]="currentOrder?.id ?? null"
+          (orderSelected)="selectOrder($event)" />
+      </section>
+
+      @if (currentOrder; as order) {
+        <app-order-panel [order]="order" />
+      } @else {
+        <section class="panel empty-order" aria-label="Мои заказы">
+          <h2>Мои заказы</h2>
+          <p class="muted">Пока нет заказов. Заполните данные поездки и нажмите «Готово».</p>
+        </section>
+      }
+    </main>
+  </div>
+
+  <router-outlet />
+</tui-root>
+
+

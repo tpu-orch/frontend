@@ -1,0 +1,67 @@
+<section class="order-panel" aria-label="Мои заказы">
+    <div class="order-heading">
+      <div><h2>Заказ №{{ order.id }}</h2><p>{{ order.summary }}</p></div>
+      <div class="overall-status" [class]="'overall-status ' + state">
+        <span class="overall-label">@if (state === 'pending') { <span class="overall-clock" aria-hidden="true"><img src="orders/imgVector3.svg" alt="" /><img src="orders/imgVector4.svg" alt="" /></span> }{{ state === 'booked' ? 'Выполнен' : state === 'cancelled' ? 'Отменён' : 'В процессе' }}</span>
+        <small>Бронирование компонентов</small>
+      </div>
+    </div>
+    <h2 class="components-title">Компоненты поездки</h2>
+    <div class="booking-list" aria-live="polite">
+      @for (item of order.items; track item.kind) {
+        <article class="booking-card">
+          <div class="booking-icon" aria-hidden="true">
+            <img class="circle" [src]="'orders/' + assets[item.kind][0] + '.svg'" alt="" />
+            <img class="symbol" [src]="'orders/' + assets[item.kind][1] + '.svg'" alt="" />
+          </div>
+          <div class="booking-copy"><h3>{{ item.name }}</h3><p>{{ item.detail }}</p><p>{{ item.dates }}</p></div>
+          <div class="booking-status">
+            <span [class]="'status-pill ' + item.state">
+              @if (item.state === 'booked') { <img src="orders/img24PxTuiIconCheckCircleLarge.svg" alt="" /> }
+              @if (item.state === 'pending' || item.state === 'error') {
+                <span class="status-icon" aria-hidden="true">
+                  <img [src]="item.state === 'pending' ? 'orders/imgVector12.svg' : 'orders/imgVector20.svg'" alt="" />
+                  <img [src]="item.state === 'pending' ? 'orders/imgVector13.svg' : 'orders/imgVector21.svg'" alt="" />
+                </span>
+              }
+              {{ labels[item.state] }}
+            </span>
+            <time>{{ item.time }}</time>
+          </div>
+        </article>
+      }
+    </div>
+    @if (hasError) {
+      <div class="booking-info"><img src="orders/img24PxTuiIconInfoCircleLarge.svg" alt="" /><div><p>Некоторые компоненты не были забронированы.</p><small>Предлагаем выбрать другой вариант ниже или отменить бронирование.</small></div></div>
+      @if (activeFailedItem; as item) {
+      <section class="booking-alternatives" [attr.aria-label]="'Альтернативы: ' + item.name">
+        <h2>Выбрать альтернативу</h2>
+        <p>Выберите другой вариант, чтобы продолжить бронирование.</p>
+        @if (failedItems.length > 1) {
+          <div class="alternative-switcher" role="group" aria-label="Услуга для замены">
+            @for (failed of failedItems; track failed.kind) {
+              <button type="button" [attr.aria-pressed]="item.kind === failed.kind"
+                (click)="activeAlternativeKind = failed.kind">{{ failed.name }}</button>
+            }
+          </div>
+        }
+        <p class="alternative-progress" aria-live="polite">{{ item.name }} · Осталось заменить: {{ failedItems.length }}</p>
+        <div class="alternative-options">
+          @for (alternative of alternatives[item.kind]; track alternative.name) {
+            <label class="alternative-option">
+              <span><strong>{{ alternative.name }}</strong><small>{{ alternativeDescription(item, alternative.note) }}</small></span>
+              <input tuiCheckbox type="checkbox" size="s"
+                [ngModel]="selectedAlternative(item.kind) === alternative.name"
+                (ngModelChange)="selectAlternative(item.kind, alternative.name, $event)" />
+            </label>
+          }
+        </div>
+        <div class="alternative-actions">
+          <button class="choose-alternative" tuiButton type="button" size="m" (click)="chooseAlternative(item.kind)" [disabled]="!selectedAlternative(item.kind)">Выбрать вариант</button>
+          <button class="cancel-booking" tuiButton type="button" appearance="outline" size="m" (click)="cancel()">Отменить бронирование</button>
+        </div>
+      </section>
+      }
+    }
+  <p class="demo-caption">Демо · без реального бронирования</p>
+</section>

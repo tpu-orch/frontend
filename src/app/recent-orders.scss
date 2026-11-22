@@ -1,0 +1,33 @@
+:host { display: block; margin-top: 24px; min-width: 0; }
+.recent-panel { border: 1px solid #e1eaf5; border-radius: 20px; background: #fff; padding: 20px 23px 28px; color: #172a45; }
+.recent-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
+h2 { font-size: 29px; line-height: 36px; margin: 0; }
+.all-orders { display: inline-flex; gap: 12px; align-items: center; flex-shrink: 0; padding: 5px 4px; border: 0; background: none; color: #277fd2; font: inherit; font-size: 16px; cursor: pointer; }
+.recent-list { display: grid; gap: 13px; }
+.history-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) 146px 6px; align-items: center; gap: 22px; box-sizing: border-box; width: 100%; min-height: 80px; padding: 14px 24px 14px 16px; border: 1px solid #dce7f5; border-radius: 16px; background: #fff; font: inherit; text-align: left; cursor: pointer; color: #1b2e49; }
+.history-row:hover { background: #f8fbff; border-color: #b7cde7; }
+.history-row:focus-visible, .all-orders:focus-visible { outline: 2px solid #ffdd2d; outline-offset: 3px; }
+.history-icon { display: grid; place-items: center; position: relative; width: 46px; height: 46px; }
+.circle { position: absolute; inset: 0; }
+.symbol { position: relative; }
+.history-description { min-width: 0; }
+.route { display: block; font-size: 16px; line-height: 20px; overflow-wrap: anywhere; }
+.dates { display: block; font-size: 14px; line-height: 17px; color: #8393a8; margin-top: 4px; }
+.history-meta { display: grid; justify-items: start; gap: 5px; }
+.order-number { color: #8090a7; font-size: 12.3px; line-height: 15px; }
+.history-status { display: inline-flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; min-width: 92px; min-height: 26px; padding: 5px 10px; border-radius: 14px; font-size: 11px; line-height: 13px; white-space: nowrap; }
+.completed { background: #e2f7ec; color: #229b67; }
+.partial, .pending { background: #fff6dc; color: #d79b12; }
+.cancelled { background: #eff3f7; color: #8090a7; }
+.failed { background: #ffe6e8; color: #e2424c; }
+.clock { display: grid; place-items: center; width: 15px; height: 15px; }
+.clock img { grid-area: 1 / 1; }
+.empty-orders { color: #8393a8; margin: 0; line-height: 1.5; }
+@media (min-width: 801px) and (max-width: 1150px), (max-width: 600px) {
+  .recent-panel { padding: 20px 16px; }
+  .recent-heading { flex-wrap: wrap; gap: 6px 16px; margin-bottom: 18px; }
+  h2 { font-size: 24px; line-height: 30px; }
+  .history-row { grid-template-columns: 46px minmax(0, 1fr) 6px; gap: 10px 14px; padding: 14px; }
+  .history-meta { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .row-chevron { grid-column: 3; grid-row: 1 / 3; }
+}

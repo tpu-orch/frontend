@@ -1,0 +1,30 @@
+<section class="recent-panel" aria-labelledby="recent-heading">
+  <div class="recent-heading">
+    <h2 id="recent-heading">Последние заказы</h2>
+    <button type="button" class="all-orders" (click)="expanded = !expanded" [attr.aria-expanded]="expanded" aria-controls="recent-list">
+      {{ expanded ? 'Свернуть' : 'Все заказы' }}<img src="recent-orders/all-arrow.svg" alt="" />
+    </button>
+  </div>
+  <div id="recent-list" class="recent-list">
+    @for (order of visibleOrders; track order.id) {
+      <button class="history-row" type="button" (click)="orderSelected.emit(order)" [attr.aria-current]="order.id === selectedId ? 'true' : null">
+        <span class="history-icon" aria-hidden="true">
+          <img class="circle" [src]="order.historyKind === 'hotel' ? 'recent-orders/hotel-circle.svg' : 'recent-orders/flight-circle.svg'" alt="" />
+          <img class="symbol" [src]="order.historyKind === 'hotel' ? 'recent-orders/hotel.svg' : 'recent-orders/plane.svg'" alt="" />
+        </span>
+        <span class="history-description"><span class="route">{{ route(order) }}</span><span class="dates">{{ dates(order) }}</span></span>
+        <span class="history-meta"><span class="order-number">№ {{ order.id }}</span>
+          <span [class]="'history-status ' + status(order)">
+            @if (status(order) === 'partial' || status(order) === 'pending') {
+              <span class="clock" aria-hidden="true"><img src="recent-orders/clock-ring.svg" alt="" /><img src="recent-orders/clock-hands.svg" alt="" /></span>
+            }
+            {{ labels[status(order)] }}
+          </span>
+        </span>
+        <img class="row-chevron" src="recent-orders/chevron.svg" alt="" />
+      </button>
+    } @empty {
+      <p class="empty-orders">Пока нет заказов. Соберите поездку и нажмите «Готово».</p>
+    }
+  </div>
+</section>
