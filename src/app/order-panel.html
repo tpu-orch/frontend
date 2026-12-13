@@ -3,7 +3,6 @@
       <div><h2>Заказ №{{ order.id }}</h2><p>{{ order.summary }}</p></div>
       <div class="overall-status" [class]="'overall-status ' + state">
         <span class="overall-label">@if (state === 'pending') { <span class="overall-clock" aria-hidden="true"><img src="orders/imgVector3.svg" alt="" /><img src="orders/imgVector4.svg" alt="" /></span> }{{ state === 'booked' ? 'Выполнен' : state === 'cancelled' ? 'Отменён' : 'В процессе' }}</span>
-        <small>Бронирование компонентов</small>
       </div>
     </div>
     <h2 class="components-title">Компоненты поездки</h2>
@@ -36,7 +35,6 @@
       @if (activeFailedItem; as item) {
       <section class="booking-alternatives" [attr.aria-label]="'Альтернативы: ' + item.name">
         <h2>Выбрать альтернативу</h2>
-        <p>Выберите другой вариант, чтобы продолжить бронирование.</p>
         @if (failedItems.length > 1) {
           <div class="alternative-switcher" role="group" aria-label="Услуга для замены">
             @for (failed of failedItems; track failed.kind) {
@@ -45,7 +43,6 @@
             }
           </div>
         }
-        <p class="alternative-progress" aria-live="polite">{{ item.name }} · Осталось заменить: {{ failedItems.length }}</p>
         <div class="alternative-options">
           @for (alternative of alternatives[item.kind]; track alternative.name) {
             <label class="alternative-option">
@@ -63,5 +60,4 @@
       </section>
       }
     }
-  <p class="demo-caption">Демо · без реального бронирования</p>
 </section>

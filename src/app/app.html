@@ -21,11 +21,9 @@
           </p>
 
             <h2>Компоненты поездки</h2>
-            <p class="muted">Все услуги включены. Галочка имитирует отказ в бронировании.</p>
+            <p class="muted">Все услуги включены. Можно задать задержку ответа и вероятность бронирования.</p>
 
             <section class="service-card service-card_flight" aria-labelledby="flight-title">
-              <input class="flight-toggle" tuiCheckbox type="checkbox" size="s"
-                aria-label="Имитировать отказ: Авиабилеты" [(ngModel)]="flightChecked" />
               <div class="flight-icon" aria-hidden="true">
                 <img src="plane.svg" alt="" />
               </div>
@@ -91,9 +89,20 @@
                 }
                 <button class="service-done" tuiButton size="s" type="button" (click)="flightOpen = false">Готово</button>
               </div>
-            </section>
+            <div class="demo-settings">
+  <div class="demo-fields">
+    <label for="demo-flight-delay">Задержка ответа, сек.
+      <input id="demo-flight-delay" type="number" min="0" max="60" step="1"
+        [ngModel]="demo.settings.flight.delay" (ngModelChange)="demo.set('flight', 'delay', $event)" />
+    </label>
+    <label for="demo-flight-probability">Вероятность успеха, %
+      <input id="demo-flight-probability" type="number" min="0" max="100" step="1"
+        [ngModel]="demo.settings.flight.probability" (ngModelChange)="demo.set('flight', 'probability', $event)" />
+    </label>
+  </div>
+</div>
+</section>
             <section class="service-card service-card_hotel" aria-labelledby="hotel-title">
-  <input class="flight-toggle" tuiCheckbox type="checkbox" size="s" aria-label="Имитировать отказ: Отель" [(ngModel)]="hotelChecked" />
   <div class="service-icon" aria-hidden="true">
     <img class="service-circle" src="services/hotel-circle.svg" alt="" />
     <img class="service-symbol" src="services/hotel.svg" alt="" />
@@ -117,9 +126,20 @@
 @if (errors['hotel-guests']) { <p class="field-error" id="hotel-guests-error">{{ errors['hotel-guests'] }}</p> }</div>
     <button class="service-done" tuiButton size="s" type="button" (click)="hotelOpen = false">Готово</button>
   </div>
+<div class="demo-settings">
+  <div class="demo-fields">
+    <label for="demo-hotel-delay">Задержка ответа, сек.
+      <input id="demo-hotel-delay" type="number" min="0" max="60" step="1"
+        [ngModel]="demo.settings.hotel.delay" (ngModelChange)="demo.set('hotel', 'delay', $event)" />
+    </label>
+    <label for="demo-hotel-probability">Вероятность успеха, %
+      <input id="demo-hotel-probability" type="number" min="0" max="100" step="1"
+        [ngModel]="demo.settings.hotel.probability" (ngModelChange)="demo.set('hotel', 'probability', $event)" />
+    </label>
+  </div>
+</div>
 </section>
             <section class="service-card service-card_insurance" aria-labelledby="insurance-title">
-  <input class="flight-toggle" tuiCheckbox type="checkbox" size="s" aria-label="Имитировать отказ: Страховка" [(ngModel)]="insuranceChecked" />
   <div class="service-icon" aria-hidden="true">
     <img class="service-circle" src="services/insurance-circle.svg" alt="" />
     <img class="service-symbol" src="services/insurance.svg" alt="" />
@@ -131,9 +151,20 @@
 <tui-data-list-wrapper new *tuiTextfieldDropdown [items]="insuranceTypes" />
   </tui-textfield>
 @if (errors['insurance-type']) { <p class="field-error" id="insurance-type-error">{{ errors['insurance-type'] }}</p> }
+<div class="demo-settings">
+  <div class="demo-fields">
+    <label for="demo-insurance-delay">Задержка ответа, сек.
+      <input id="demo-insurance-delay" type="number" min="0" max="60" step="1"
+        [ngModel]="demo.settings.insurance.delay" (ngModelChange)="demo.set('insurance', 'delay', $event)" />
+    </label>
+    <label for="demo-insurance-probability">Вероятность успеха, %
+      <input id="demo-insurance-probability" type="number" min="0" max="100" step="1"
+        [ngModel]="demo.settings.insurance.probability" (ngModelChange)="demo.set('insurance', 'probability', $event)" />
+    </label>
+  </div>
+</div>
 </section>
             <section class="service-card service-card_transfer" aria-labelledby="transfer-title">
-  <input class="flight-toggle" tuiCheckbox type="checkbox" size="s" aria-label="Имитировать отказ: Трансфер" [(ngModel)]="transferChecked" />
   <div class="service-icon" aria-hidden="true">
     <img class="service-circle" src="services/transfer-circle.svg" alt="" />
     <img class="service-symbol" src="services/transfer.svg" alt="" />
@@ -159,6 +190,18 @@
 @if (errors['transfer-cars']) { <p class="field-error" id="transfer-cars-error">{{ errors['transfer-cars'] }}</p> }</div>
     <button class="service-done" tuiButton size="s" type="button" (click)="transferOpen = false">Готово</button>
   </div>
+<div class="demo-settings">
+  <div class="demo-fields">
+    <label for="demo-transfer-delay">Задержка ответа, сек.
+      <input id="demo-transfer-delay" type="number" min="0" max="60" step="1"
+        [ngModel]="demo.settings.transfer.delay" (ngModelChange)="demo.set('transfer', 'delay', $event)" />
+    </label>
+    <label for="demo-transfer-probability">Вероятность успеха, %
+      <input id="demo-transfer-probability" type="number" min="0" max="100" step="1"
+        [ngModel]="demo.settings.transfer.probability" (ngModelChange)="demo.set('transfer', 'probability', $event)" />
+    </label>
+  </div>
+</div>
 </section>
             @if (orderError && submitted && hasErrors) { <p class="order-error" role="alert">{{ orderError }}</p> }
             <button class="trip-submit" tuiButton type="button" (click)="createOrder()">Готово</button>

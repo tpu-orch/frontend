@@ -45,7 +45,6 @@ time { display: block; color: #8393aa; margin-top: 8px; font-size: 11.4px; }
 .choose-alternative[tuiButton]:disabled { opacity: .5; }
 .choose-alternative[tuiButton]:hover:not(:disabled) { filter: brightness(.98); }
 .cancel-booking[tuiButton] { background: #fff; color: #314962; font-weight: 400; box-shadow: inset 0 0 0 1px #d5e1ef; }
-.demo-caption { color: #8292a7; font-size: 11px; margin: 12px 0 0; text-align: right; }
 @media (min-width: 801px) and (max-width: 1150px), (max-width: 520px) {
   .order-heading { grid-template-columns: 1fr; }
   .overall-status { justify-self: start; }

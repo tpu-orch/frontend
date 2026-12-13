@@ -101,12 +101,6 @@ h3 {
     }
 }
 
-.flight-toggle {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-}
-
 .flight-icon {  
   display: grid;
   place-items: center;
@@ -285,3 +279,24 @@ tui-textfield.field-invalid { box-shadow: inset 0 0 0 1px #d64747; }
   .brand-name { font-size: 20px; }
   .topbar-inner { gap: 8px; }
 }
+
+.demo-settings {
+  grid-column: 1 / -1;
+  border-top: 1px solid #e1eaf5;
+  padding-top: 10px;
+  font-size: 12px;
+}
+.demo-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  label { color: #526780; }
+  input {
+    display: block; box-sizing: border-box; width: 100%; margin-top: 5px;
+    padding: 8px 10px; border: 1px solid #d8e5f5; border-radius: 10px;
+    background: white; color: #172a45; font: inherit;
+    &:focus-visible { outline: 2px solid #ffdd2d; outline-offset: 1px; }
+  }
+}
+@media (max-width: 360px) { .demo-fields { grid-template-columns: 1fr; } }

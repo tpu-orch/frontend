@@ -1,3 +1,4 @@
+import {DemoBooking} from './demo-booking';
 import {RecentOrders} from './recent-orders';
 import {OrderPanel, TravelOrder, BookingItem} from './order-panel';
 import { Component, ElementRef, inject } from '@angular/core';
@@ -15,6 +16,7 @@ import { TuiDataListWrapper, TuiAvatar, TuiCheckbox, TuiChevron, TuiInputDate, T
   styleUrl: './app.scss',
 })
 export class App {
+  readonly demo = inject(DemoBooking);
   userName = '';
   get userInitial(): string {
     return Array.from(this.userName.trim())[0]?.toLocaleUpperCase('ru-RU') || 'И';
@@ -84,24 +86,22 @@ export class App {
     }
     const time = new Date().toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'});
     const items: BookingItem[] = [];
-    items.push({kind: 'flight', name: 'Авиабилеты', detail: `${this.departureCity} → ${this.arrivalCity}`, dates: `${this.dateLabel(this.departureDate)}${this.roundTrip ? ' – ' + this.dateLabel(this.returnDate) : ''} · ${this.quantityLabel(this.passengers, ['пассажир', 'пассажира', 'пассажиров'])}`, state: this.flightChecked ? 'error' : 'booked', time});
-    items.push({kind: 'hotel', name: 'Отель', detail: [this.hotelCity, this.hotelName.trim()].join(' · '), dates: `${this.dateLabel(this.checkIn)} – ${this.dateLabel(this.checkOut)} · ${this.quantityLabel(this.guests, ['гость', 'гостя', 'гостей'])}`, state: this.hotelChecked ? 'error' : 'booked', time});
-    items.push({kind: 'insurance', name: 'Страховка', detail: this.insuranceType, dates: '', state: this.insuranceChecked ? 'error' : 'booked', time});
-    items.push({kind: 'transfer', name: 'Трансфер', detail: `${this.transferRoute}${this.airport || this.transferHotel ? ' · ' + [this.airport, this.transferHotel].filter(Boolean).join(' → ') : ''}`, dates: `${this.dateLabel(this.transferDate)}${this.transferTime ? ' · ' + this.transferTime : ''} · ${this.quantityLabel(this.cars, ['машина', 'машины', 'машин'])}`, state: this.transferChecked ? 'error' : 'booked', time});
+    items.push({kind: 'flight', name: 'Авиабилеты', detail: `${this.departureCity} → ${this.arrivalCity}`, dates: `${this.dateLabel(this.departureDate)}${this.roundTrip ? ' – ' + this.dateLabel(this.returnDate) : ''} · ${this.quantityLabel(this.passengers, ['пассажир', 'пассажира', 'пассажиров'])}`, state: 'pending', time});
+    items.push({kind: 'hotel', name: 'Отель', detail: [this.hotelCity, this.hotelName.trim()].join(' · '), dates: `${this.dateLabel(this.checkIn)} – ${this.dateLabel(this.checkOut)} · ${this.quantityLabel(this.guests, ['гость', 'гостя', 'гостей'])}`, state: 'pending', time});
+    items.push({kind: 'insurance', name: 'Страховка', detail: this.insuranceType, dates: '', state: 'pending', time});
+    items.push({kind: 'transfer', name: 'Трансфер', detail: `${this.transferRoute}${this.airport || this.transferHotel ? ' · ' + [this.airport, this.transferHotel].filter(Boolean).join(' → ') : ''}`, dates: `${this.dateLabel(this.transferDate)}${this.transferTime ? ' · ' + this.transferTime : ''} · ${this.quantityLabel(this.cars, ['машина', 'машины', 'машин'])}`, state: 'pending', time});
     const latest = this.orders[0];
-    if (latest && JSON.stringify(latest.items.map(({kind, detail, dates, state}) => ({kind, detail, dates, state}))) === JSON.stringify(items.map(({kind, detail, dates, state}) => ({kind, detail, dates, state})))) {
+    if (latest && latest.items.some(item => item.state === 'pending') && JSON.stringify(latest.items.map(({kind, detail, dates}) => ({kind, detail, dates}))) === JSON.stringify(items.map(({kind, detail, dates}) => ({kind, detail, dates})))) {
       this.currentOrder = latest;
       return;
     }
     this.currentOrder = {id: (latest?.id ?? 0) + 1, summary: items[0].detail + (items[0].dates ? ' · ' + items[0].dates : ''), items};
     this.orders = [this.currentOrder, ...this.orders];
+    for (const item of items) this.demo.book(this.currentOrder, item);
     this.submitted = false;
     this.flightOpen = this.hotelOpen = this.transferOpen = false;
   }
 
-  hotelChecked = false;
-  insuranceChecked = false;
-  transferChecked = false;
   hotelOpen = false;
   transferOpen = false;
   hotelCity: string | null = null;
@@ -159,7 +159,6 @@ export class App {
     return `${value} ${forms[teen ? 2 : last === 1 ? 0 : last >= 2 && last <= 4 ? 1 : 2]}`;
   }
 
-  flightChecked = false;
   flightOpen = false;
   roundTrip = true;
   departureCity: string | null = null;

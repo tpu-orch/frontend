@@ -1,4 +1,5 @@
-import {Component, Input} from '@angular/core';
+import {DemoBooking} from './demo-booking';
+import {Component, Input, inject} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {TuiButton} from '@taiga-ui/core';
 import {TuiCheckbox} from '@taiga-ui/kit';
@@ -21,6 +22,7 @@ export interface TravelOrder { historyKind?: 'flight' | 'hotel'; id: number; sum
   styleUrl: './order-panel.scss',
 })
 export class OrderPanel {
+  private readonly demo = inject(DemoBooking);
   @Input({required: true}) order!: TravelOrder;
   activeAlternativeKind: BookingItem['kind'] | null = null;
   ngOnChanges(): void {
@@ -63,13 +65,11 @@ export class OrderPanel {
   chooseAlternative(kind: BookingItem['kind']): void {
     const choice = this.selectedAlternative(kind);
     if (!this.order.items.some(item => item.kind === kind && item.state === 'error') || !this.alternatives[kind].some(option => option.name === choice)) return;
-    const time = new Date().toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'});
-    this.order.items = this.order.items.map(item => item.kind !== kind ? item : ({...item,
-      detail: item.kind === 'flight' ? `${item.detail} · ${choice}` : choice,
-      state: 'booked', time,
-    }));
+    const item = this.order.items.find(item => item.kind === kind)!;
+    item.detail = item.kind === 'flight' ? `${item.detail} · ${choice}` : choice;
+    this.demo.book(this.order, item);
   }
   cancel(): void {
-    this.order.items = this.order.items.map(item => ({...item, state: 'cancelled'}));
+    this.demo.cancel(this.order);
   }
 }
