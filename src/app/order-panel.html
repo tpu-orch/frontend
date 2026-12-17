@@ -2,7 +2,7 @@
     <div class="order-heading">
       <div><h2>Заказ №{{ order.id }}</h2><p>{{ order.summary }}</p></div>
       <div class="overall-status" [class]="'overall-status ' + state">
-        <span class="overall-label">@if (state === 'pending') { <span class="overall-clock" aria-hidden="true"><img src="orders/imgVector3.svg" alt="" /><img src="orders/imgVector4.svg" alt="" /></span> }{{ state === 'booked' ? 'Выполнен' : state === 'cancelled' ? 'Отменён' : 'В процессе' }}</span>
+        <span class="overall-label">@if (state === 'pending') { <span class="overall-clock" aria-hidden="true"><img src="orders/imgVector3.svg" alt="" /><img src="orders/imgVector4.svg" alt="" /></span> }{{ state === 'booked' ? 'Выполнен' : state === 'cancelled' ? 'Отменён' : state === 'error' ? 'Ошибка' : state === 'partial' ? 'Частично выполнен' : 'В процессе' }}</span>
       </div>
     </div>
     <h2 class="components-title">Компоненты поездки</h2>
@@ -43,21 +43,25 @@
             }
           </div>
         }
+        @if (!item.alternatives.length) { <p>Доступных альтернатив пока нет.</p> }
         <div class="alternative-options">
-          @for (alternative of alternatives[item.kind]; track alternative.name) {
+          @for (alternative of item.alternatives; track alternative.id) {
             <label class="alternative-option">
-              <span><strong>{{ alternative.name }}</strong><small>{{ alternativeDescription(item, alternative.note) }}</small></span>
+              <span><strong>{{ alternative.name }}</strong><small>{{ alternative.note }}</small></span>
               <input tuiCheckbox type="checkbox" size="s"
-                [ngModel]="selectedAlternative(item.kind) === alternative.name"
-                (ngModelChange)="selectAlternative(item.kind, alternative.name, $event)" />
+                [ngModel]="selectedAlternative(item.kind) === alternative.id"
+                (ngModelChange)="selectAlternative(item.kind, alternative.id, $event)" />
             </label>
           }
         </div>
         <div class="alternative-actions">
-          <button class="choose-alternative" tuiButton type="button" size="m" (click)="chooseAlternative(item.kind)" [disabled]="!selectedAlternative(item.kind)">Выбрать вариант</button>
-          <button class="cancel-booking" tuiButton type="button" appearance="outline" size="m" (click)="cancel()">Отменить бронирование</button>
+          <button class="choose-alternative" tuiButton type="button" size="m" (click)="chooseAlternative(item.kind)" [disabled]="busy || !selectedAlternative(item.kind)">Выбрать вариант</button>
+          <button [disabled]="busy || !order.canCancel" class="cancel-booking" tuiButton type="button" appearance="outline" size="m" (click)="cancel()">Отменить бронирование</button>
         </div>
       </section>
       }
     }
+  @if (error) { <p role="alert">{{ error }}</p> }
+  @if (busy) { <p role="status">Отправляем запрос…</p> }
+  @if (!hasError && order.canCancel) { <button tuiButton type="button" appearance="outline" [disabled]="busy" (click)="cancel()">Отменить бронирование</button> }
 </section>
