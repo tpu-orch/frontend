@@ -1,0 +1,78 @@
+name: Frontend
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          NG_CLI_ANALYTICS: "false"
+      - name: Save site build
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend
+          path: dist/t-travel/browser
+          if-no-files-found: error
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: frontend-server
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend
+          path: site
+      - name: Publish site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${SSH_HOST:?}" "${SSH_USER:?}" "${SSH_PRIVATE_KEY:?}" "${SSH_KNOWN_HOSTS:?}"
+          current=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is on main, skipping this deployment"
+            exit 0
+          fi
+          key="$RUNNER_TEMP/frontend_key"
+          hosts="$RUNNER_TEMP/frontend_hosts"
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$hosts"
+          printf '%s\n' "$GITHUB_SHA" > site/revision.txt
+          tar -czf - -C site . | ssh -T -i "$key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" \
+            "$SSH_USER@$SSH_HOST" deploy
+
+          base="http://$SSH_HOST"
+          curl --fail --silent --show-error --retry 3 --max-time 10 "$base/" >/dev/null
+          [[ "$(curl --fail --silent --show-error --max-time 10 "$base/revision.txt")" == "$GITHUB_SHA" ]]
+          for endpoint in tickets/cities hotels/cities; do
+            curl --fail --silent --show-error --retry 3 --max-time 10 "$base/api/$endpoint" >/dev/null
+          done

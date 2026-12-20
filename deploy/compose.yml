@@ -1,0 +1,11 @@
+name: tpu-frontend
+
+services:
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /var/www/tpu-frontend:/var/www/tpu-frontend:ro
