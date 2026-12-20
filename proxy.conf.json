@@ -1,6 +1,6 @@
 {
   "/api": {
-    "target": "http://45.89.229.4:18082",
+    "target": "http://127.0.0.1:18082",
     "secure": true,
     "changeOrigin": true
   }

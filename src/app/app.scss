@@ -113,15 +113,6 @@ h3 {
   img { width: 25px; height: 25px; object-fit: contain; }
 }
 
-.return-toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  line-height: 1.4;
-  cursor: pointer;
-}
-
 .flight-field {
   min-width: 0;
 
@@ -162,7 +153,6 @@ h3 {
   --tui-background-accent-1-pressed: #e8c619;
   --tui-text-primary-on-accent-1: #24364b;
 }
-.service-card_insurance { min-height: 96px; }
 .service-icon {
   position: relative;
   display: grid;
@@ -201,14 +191,6 @@ h3 {
   > img { flex-shrink: 0; transition: transform 160ms; }
   > img.expanded { transform: rotate(180deg); }
 }
-.insurance-select {
-  min-width: 0;
-  width: 100%;
-  --tui-radius-m: 16px;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 3px 10px rgb(23 42 69 / 8%);
-}
 .service-summary-text {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -234,7 +216,7 @@ h3 {
 }
 @media (max-width: 1100px) and (min-width: 801px), (max-width: 520px) {
   .service-card { grid-template-columns: 58px minmax(0, 1fr); gap: 14px; }
-  .service-summary, .insurance-select { grid-column: 1 / -1; }
+  .service-summary { grid-column: 1 / -1; }
 }
 @media (max-width: 360px) {
   .service-settings { grid-template-columns: 1fr; }
@@ -247,9 +229,6 @@ h3 {
   justify-self: center;
 }
 .service-card_flight { margin-top: 24px; }
-.service-settings .return-toggle {
-  grid-column: 1 / -1;
-}
 .trip-submit[tuiButton] {
   width: 100%;
   height: 49px;
@@ -269,8 +248,6 @@ h3 {
 .order-error { color: #b32929; font-size: 13px; margin: 0 0 12px; }
 
 .empty-order { align-self: start; }
-.field-error { margin: 5px 0 0; color: #b32929; font-size: 12px; line-height: 1.4; }
-tui-textfield.field-invalid { box-shadow: inset 0 0 0 1px #d64747; }
 
 .profile-avatar {
   flex: 0 0 42px;
@@ -291,16 +268,6 @@ tui-textfield.field-invalid { box-shadow: inset 0 0 0 1px #d64747; }
 
 .service-summary > img { width: 16px; height: 16px; }
 tui-textfield[tuiChevron]::after { color: #37516e; opacity: 1; }
-.simulation-fields {
-  grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
-  border-top: 1px solid #e1eaf5; padding-top: 12px;
-  label { font-size: 12px; color: #526780; }
-  input { display: block; box-sizing: border-box; width: 100%; margin-top: 5px; padding: 8px 10px; border: 1px solid #d8e5f5; border-radius: 10px; background: white; color: #172a45; font: inherit; }
-  input:focus-visible { outline: 2px solid #ffdd2d; outline-offset: 1px; }
-}
-@media (max-width: 360px) { .simulation-fields { grid-template-columns: 1fr; } }
-
-.service-card_insurance .field-error { grid-column: 1 / -1; white-space: nowrap; }
 
 .refresh-orders[tuiButton] {
   margin: 16px 0;

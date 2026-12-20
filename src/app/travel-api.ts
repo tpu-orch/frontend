@@ -2,8 +2,7 @@ import {inject, Injectable} from '@angular/core';
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {timeout} from 'rxjs';
 import {API_CONFIG} from './api.config';
-import {ControllerBooking, HotelOption, RoomOption, TicketOption, TransferQuote, TransferRoute} from './controller.models';
-import {FullTripRequest} from './travel.models';
+import {ControllerBooking, ControllerCreateRequest, HotelOption, RoomOption, TicketOption, TransferQuote, TransferRoute} from './controller.models';
 
 @Injectable({providedIn: 'root'})
 export class TravelApi {
@@ -19,12 +18,20 @@ export class TravelApi {
   rooms(hotelId: number, arrivalDate: string, departureDate: string, guestsCount: number) {
     return this.http.get<RoomOption[]>(`${this.base}/hotels/${hotelId}/rooms`, {params: {arrivalDate, departureDate, guestsCount}}).pipe(timeout(API_CONFIG.timeoutMs));
   }
+  hotelAvailability(hotelId: number, startDate: string, endDate: string, guestsCount: number, arrivalDate?: string) {
+    const timezoneName = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return this.http.get<string[]>(`${this.base}/hotels/${hotelId}/availability`, {
+      params: {startDate, endDate, guestsCount, timezoneName, ...(arrivalDate ? {arrivalDate} : {})},
+    }).pipe(timeout(API_CONFIG.timeoutMs));
+  }
   transferQuote(route: TransferRoute) {
     return this.http.post<TransferQuote>(`${this.base}/transfers/quote`, route).pipe(timeout(API_CONFIG.timeoutMs));
   }
-  // Предлагаемое расширение API контроллера. До реализации бэкендом вернёт 404.
-  createFullTrip(body: FullTripRequest, key: string) {
-    return this.http.post<ControllerBooking>(`${this.base}/composite-bookings/full`, body, {headers: {'Idempotency-Key': key}, observe: 'response'}).pipe(timeout(API_CONFIG.timeoutMs));
+  createBooking(body: ControllerCreateRequest, key: string) {
+    return this.http.post<ControllerBooking>(`${this.base}/composite-bookings`, body, {
+      headers: {'Idempotency-Key': key},
+      observe: 'response',
+    }).pipe(timeout(API_CONFIG.timeoutMs));
   }
   controllerBooking(id: string) {
     return this.http.get<ControllerBooking>(`${this.base}/composite-bookings/${encodeURIComponent(id)}`).pipe(timeout(API_CONFIG.timeoutMs));

@@ -25,61 +25,15 @@ h3 { margin: 0 0 8px; font-size: 20px; line-height: 1.25; }
 .status-icon { display: grid; place-items: center; width: 18px; height: 18px; }
 .status-icon img { grid-area: 1 / 1; }
 time { display: block; color: #8393aa; margin-top: 8px; font-size: 11.4px; }
-.booking-info { display: flex; gap: 16px; align-items: center; margin: 20px 0 14px; padding: 16px 22px; border: 1px solid #daebff; border-radius: 14px; background: #edf6ff; color: #3b90df; }
-.booking-info p { margin: 0 0 4px; font-size: 16px; line-height: 1.35; }
-.booking-info small { font-size: 13px; line-height: 1.4; }
-.booking-alternatives { padding: 12px 25px; margin-top: 14px; border: 1px solid #dce7f5; border-radius: 16px; }
-.booking-alternatives h2 { color: #243851; font-size: 29px; line-height: 36px; margin: 0; letter-spacing: normal; }
-.alternative-options { display: grid; gap: 12px; margin-bottom: 11px; }
-.alternative-option { display: flex; justify-content: space-between; align-items: center; gap: 12px; box-sizing: border-box; min-height: 50px; background: #f9fbff; border: 1px solid #e1eaf5; border-radius: 14px; padding: 7px 16px; cursor: pointer; }
-.alternative-option > span { min-width: 0; }
-.alternative-option strong { display: block; font-size: 12.8px; line-height: 16px; color: #243851; }
-.alternative-option small { display: block; font-size: 11.7px; line-height: 14px; color: #8191a7; margin-top: 3px; overflow-wrap: anywhere; }
-.alternative-option input { flex-shrink: 0; }
-.alternative-option:focus-within { outline: 2px solid #ffdd2d; outline-offset: 2px; }
-.alternative-actions { display: grid; grid-template-columns: 182fr 244fr; gap: 11px; }
-.alternative-actions button[tuiButton] { width: 100%; height: 42px; min-width: 0; font-size: 15px; line-height: 18px; border-radius: 14px; padding: 0 8px; }
-.choose-alternative[tuiButton] { background: #ffdd2d url('/orders/alternative-submit.svg') center / 100% 100% no-repeat; color: #182940; font-weight: 700; }
-.choose-alternative[tuiButton]:disabled { opacity: .5; }
-.choose-alternative[tuiButton]:hover:not(:disabled) { filter: brightness(.98); }
-.cancel-booking[tuiButton] { background: #fff; color: #314962; font-weight: 400; box-shadow: inset 0 0 0 1px #d5e1ef; }
 @media (min-width: 801px) and (max-width: 1150px), (max-width: 520px) {
   .order-heading { grid-template-columns: 1fr; }
   .overall-status { justify-self: start; }
   .booking-card { grid-template-columns: 52px minmax(0, 1fr); gap: 12px; padding: 14px; }
   .booking-status { grid-column: 2; text-align: left; padding: 0; }
   .booking-status time { display: inline-block; margin-left: 10px; }
-  .alternative-actions { grid-template-columns: 1fr; }
-  .booking-alternatives { padding: 16px; }
-  h2, .booking-alternatives h2 { font-size: 24px; }
+  h2 { font-size: 24px; }
 }
 
 .overall-label { display: flex; align-items: center; gap: 10px; }
 .overall-clock { display: grid; place-items: center; width: 22px; height: 22px; }
 .overall-clock img { grid-area: 1 / 1; }
-
-.alternative-switcher {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 3px 2px 6px;
-  margin: 0 -2px 6px;
-  scrollbar-width: thin;
-}
-.alternative-switcher button {
-  flex: 0 0 auto;
-  border: 1px solid #e1eaf5;
-  border-radius: 10px;
-  background: #f8fbff;
-  color: #526780;
-  padding: 7px 10px;
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.alternative-switcher button[aria-pressed='true'] {
-  background: #fff5c2;
-  border-color: #ffdd2d;
-  color: #243851;
-}
-.alternative-switcher button:focus-visible { outline: 2px solid #277fd2; outline-offset: 1px; }

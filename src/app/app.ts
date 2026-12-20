@@ -1,39 +1,55 @@
 import {TravelApi, apiError} from './travel-api';
 import {HttpErrorResponse} from '@angular/common/http';
-import {BookingKind, BookingSimulation, FullTripRequest, TravelOrder} from './travel.models';
+import {TravelOrder} from './travel.models';
 import {toTravelOrder} from './booking-adapter';
 import {API_CONFIG} from './api.config';
 import {CITIES, cityValue} from './cities';
-import {ControllerCreateRequest, HotelOption, RoomOption, TicketOption, TransferQuote} from './controller.models';
+import {ControllerCreateRequest, HotelOption, RoomOption, TicketOption, TransferQuote, TransferRoute} from './controller.models';
 import {DestroyRef} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {EMPTY, catchError, exhaustMap, filter, finalize, forkJoin, map, of, timer} from 'rxjs';
 import {RecentOrders} from './recent-orders';
 import {OrderPanel} from './order-panel';
-import { Component, ElementRef, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { TuiDay } from '@taiga-ui/cdk';
+import { TuiDay, TuiMonth } from '@taiga-ui/cdk';
 import { TuiRoot, TuiButton, TuiTextfield, TuiNumberFormat } from '@taiga-ui/core';
-import { TuiDataListWrapper, TuiAvatar, TuiCheckbox, TuiChevron, TuiInputDate, TuiSelect, TuiInputNumber } from '@taiga-ui/kit';
+import { TuiDataListWrapper, TuiAvatar, TuiChevron, TuiInputDate, TuiSelect, TuiInputNumber } from '@taiga-ui/kit';
+
+interface PendingBooking {
+  key: string;
+  body: ControllerCreateRequest;
+  preview: TravelOrder;
+}
+
+const pendingBookingKey = 't-travel-pending-booking';
+type StayDate = 'arrival' | 'departure';
+
+class StayCalendar {
+  month = TuiMonth.currentLocal();
+  disabled: (day: TuiDay) => boolean = () => true;
+  version = 0;
+  loading = false;
+  empty = false;
+  error = '';
+
+  reset(month: TuiMonth): number {
+    this.month = month;
+    this.disabled = () => true;
+    this.loading = this.empty = false;
+    this.error = '';
+    return ++this.version;
+  }
+}
 
 @Component({
   selector: 'app-root',
   imports: [RecentOrders, OrderPanel, FormsModule, TuiRoot, TuiButton, TuiTextfield, TuiNumberFormat,
-    TuiDataListWrapper, TuiAvatar, TuiCheckbox, TuiChevron, TuiInputDate, TuiSelect, TuiInputNumber],
+    TuiDataListWrapper, TuiAvatar, TuiChevron, TuiInputDate, TuiSelect, TuiInputNumber],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
 export class App {
-  readonly simulation: Record<BookingKind, BookingSimulation> = {
-    flight: {delaySeconds: 2, successProbability: 80},
-    hotel: {delaySeconds: 2, successProbability: 80},
-    insurance: {delaySeconds: 2, successProbability: 80},
-    transfer: {delaySeconds: 2, successProbability: 80},
-  };
-  setSimulation(kind: BookingKind, field: keyof BookingSimulation, value: number | null): void {
-    this.simulation[kind][field] = Math.max(0, Math.min(field === 'delaySeconds' ? 60 : 100, Math.round(Number(value) || 0)));
-  }
-
   private readonly api = inject(TravelApi);
   private readonly destroyRef = inject(DestroyRef);
   loading = false;
@@ -44,7 +60,7 @@ export class App {
   private readonly knownIds: string[] = this.readKnownIds();
   private readonly orderSnapshots = this.readOrderSnapshots();
   ordersRequestInFlight = false;
-  private pendingCreate: {signature: string; key: string; body: FullTripRequest; preview?: TravelOrder} | null = this.readPendingCreate();
+  private pendingCreate = this.readPendingCreate();
   ticketOptions: TicketOption[] = [];
   selectedTicket: TicketOption | null = null;
   hotelOptions: HotelOption[] = [];
@@ -60,9 +76,20 @@ export class App {
   private roomVersion = 0;
   private transferVersion = 0;
   private historyFetchFailed = false;
+  private availableTickets: TicketOption[] = [];
+  flightMonth = TuiMonth.currentLocal();
+  flightDateDisabled: (day: TuiDay) => boolean = () => true;
+  flightsLoading = false;
+  noFlightDates = false;
+  readonly arrivalCalendar = new StayCalendar();
+  readonly departureCalendar = new StayCalendar();
 
   private invalidateFlight(): void {
     this.flightVersion++;
+    this.flightsLoading = this.noFlightDates = false;
+    this.availableTickets = [];
+    this.flightDateDisabled = () => true;
+    this.departureDate = null;
     this.ticketOptions = [];
     this.selectedTicket = null;
     this.invalidateTransfer();
@@ -71,6 +98,9 @@ export class App {
     this.hotelVersion++;
     this.hotelOptions = [];
     this.selectedHotel = null;
+    this.checkIn = this.checkOut = null;
+    this.arrivalCalendar.reset(TuiMonth.currentLocal());
+    this.departureCalendar.reset(TuiMonth.currentLocal());
     this.invalidateRoom();
     this.invalidateTransfer();
   }
@@ -87,33 +117,19 @@ export class App {
   setDepartureCity(value: string | null): void {
     this.departureCity = value;
     this.invalidateFlight();
-  }
-  setReturnDate(value: TuiDay | null): void {
-    this.returnDate = value;
-    this.invalidateFlight();
-  }
-  setPassengers(value: number | null): void {
-    this.passengers = value;
-    this.invalidateFlight();
-  }
-  setRoundTrip(value: boolean): void {
-    this.roundTrip = value;
-    this.invalidateFlight();
+    this.searchTickets();
   }
   setCheckOut(value: TuiDay | null): void {
-    this.checkOut = value;
+    this.checkOut = value && !this.departureCalendar.disabled(value) ? value : null;
     this.invalidateRoom();
+    if (this.checkOut) this.searchRooms();
   }
   setGuests(value: number | null): void {
     this.guests = value;
-    this.invalidateRoom();
+    this.refreshHotelAvailability();
   }
   setTransferRoute(value: string): void {
     this.transferRoute = value;
-    this.invalidateTransfer();
-  }
-  setAirport(value: string): void {
-    this.airport = value;
     this.invalidateTransfer();
   }
   setTransferDate(value: TuiDay | null): void {
@@ -124,38 +140,65 @@ export class App {
     this.transferTime = value;
     this.invalidateTransfer();
   }
-  setCars(value: number | null): void {
-    this.cars = value;
-    this.invalidateTransfer();
-  }
-
   searchTickets(): void {
     const from = cityValue(this.departureCity ?? '');
     const to = cityValue(this.arrivalCity ?? '');
-    if (!from || !to || !this.departureDate) { this.searchError = 'Укажите города и дату вылета.'; return; }
-    this.invalidateFlight();
-    const version = this.flightVersion;
-    const departureDate = this.apiDate(this.departureDate);
-    this.searching = true; this.searchError = '';
-    this.api.tickets(from, to).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.searching = false)).subscribe({
+    if (!from || !to || from === to) return;
+    const version = ++this.flightVersion;
+    this.flightsLoading = true;
+    this.noFlightDates = false;
+    this.searchError = '';
+    this.api.tickets(from, to).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+      if (version === this.flightVersion) this.flightsLoading = false;
+    })).subscribe({
       next: tickets => {
         if (version !== this.flightVersion) return;
-        this.ticketOptions = tickets.filter(ticket => !ticket.flight.isCancelled && ticket.reservationStatus === 'AVAILABLE' && ticket.flight.departureDate.slice(0, 10) === departureDate);
-        if (!this.ticketOptions.length) this.searchError = 'Билетов на эту дату нет.';
+        this.availableTickets = tickets.filter(ticket =>
+          !ticket.flight.isCancelled && ticket.reservationStatus === 'AVAILABLE' &&
+          !this.flightDay(ticket).dayBefore(this.today),
+        );
+        const dates = new Set(this.availableTickets.map(ticket => this.apiDate(this.flightDay(ticket))));
+        this.flightDateDisabled = day => !dates.has(this.apiDate(day));
+        this.noFlightDates = dates.size === 0;
+        if (this.departureDate && this.flightDateDisabled(this.departureDate)) this.departureDate = null;
+        if (!this.departureDate && dates.size) {
+          const first = TuiDay.jsonParse([...dates].sort()[0]);
+          this.flightMonth = new TuiMonth(first.year, first.month);
+        }
+        this.showTicketsForDate();
       },
-      error: error => { if (version === this.flightVersion) this.searchError = apiError(error); },
+      error: error => {
+        if (version !== this.flightVersion) return;
+        this.availableTickets = [];
+        this.flightDateDisabled = () => true;
+        this.showTicketsForDate();
+        this.searchError = apiError(error);
+      },
     });
   }
 
+  private flightDay(ticket: TicketOption): TuiDay {
+    return TuiDay.fromLocalNativeDate(new Date(ticket.flight.departureDate));
+  }
+
+  private showTicketsForDate(): void {
+    const day = this.departureDate;
+    this.ticketOptions = day ? this.availableTickets.filter(ticket => this.flightDay(ticket).daySame(day)) : [];
+    if (this.selectedTicket && !this.ticketOptions.some(ticket => ticket.id === this.selectedTicket?.id)) {
+      this.selectedTicket = null;
+      this.invalidateTransfer();
+    }
+  }
+
   chooseTicket(ticket: TicketOption): void {
-    this.selectedTicket = ticket;
+    this.selectedTicket = this.selectedTicket?.id === ticket.id ? null : ticket;
     this.invalidateTransfer();
   }
 
   searchHotels(): void {
     const city = cityValue(this.hotelCity ?? '');
-    if (!city) { this.searchError = 'Выберите город отеля.'; return; }
     this.invalidateHotel();
+    if (!city) return;
     const version = this.hotelVersion;
     const name = this.hotelName.trim().toLocaleLowerCase();
     this.searching = true; this.searchError = '';
@@ -170,13 +213,60 @@ export class App {
   }
 
   chooseHotel(hotel: HotelOption): void {
+    if (this.selectedHotel?.id === hotel.id) return;
     this.selectedHotel = hotel;
-    this.invalidateRoom();
+    this.checkIn = this.checkOut = null;
+    this.refreshHotelAvailability();
     this.invalidateTransfer();
   }
 
+  loadHotelDates(kind: StayDate, month: TuiMonth): void {
+    const calendar = kind === 'arrival' ? this.arrivalCalendar : this.departureCalendar;
+    const version = calendar.reset(month);
+    const hotel = this.selectedHotel;
+    const guests = this.guests;
+    const arrival = this.checkIn;
+    if (!hotel || !guests || !Number.isInteger(guests) || guests < 1 || (kind === 'departure' && !arrival)) return;
+
+    const next = month.append({month: 1});
+    calendar.loading = true;
+    this.api.hotelAvailability(
+      hotel.id, this.apiDate(new TuiDay(month.year, month.month, 1)),
+      this.apiDate(new TuiDay(next.year, next.month, 1)), guests,
+      kind === 'departure' && arrival ? this.apiDate(arrival) : undefined,
+    ).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+      if (version === calendar.version) calendar.loading = false;
+    })).subscribe({
+      next: days => {
+        if (version !== calendar.version) return;
+        const dates = new Set(days);
+        calendar.disabled = day => !dates.has(this.apiDate(day));
+        calendar.empty = !days.some(day => day >= this.apiDate(this.today));
+        if (kind === 'arrival' && this.checkIn?.monthSame(month) && calendar.disabled(this.checkIn)) {
+          this.setCheckIn(null);
+        }
+        if (kind === 'departure' && this.checkOut?.monthSame(month) && calendar.disabled(this.checkOut)) {
+          this.setCheckOut(null);
+        }
+      },
+      error: error => { if (version === calendar.version) calendar.error = apiError(error); },
+    });
+  }
+
+  private refreshHotelAvailability(): void {
+    this.invalidateRoom();
+    this.loadHotelDates('arrival', this.checkIn ?? this.arrivalCalendar.month);
+    this.loadHotelDates('departure', this.checkOut ?? this.earliestCheckOut);
+    if (this.checkIn && this.checkOut && this.guests) this.searchRooms();
+  }
+
   searchRooms(): void {
-    if (!this.selectedHotel || !this.checkIn || !this.checkOut || !this.guests) { this.searchError = 'Выберите отель, даты и число гостей.'; return; }
+    if (!this.selectedHotel || !this.checkIn || !this.checkOut || !this.guests ||
+        !Number.isInteger(this.guests) || this.guests < 1 || this.checkIn.dayBefore(this.today) ||
+        !this.checkIn.dayBefore(this.checkOut)) {
+      this.searchError = 'Выберите отель, число гостей и даты. Дата выезда должна быть позже даты заезда.';
+      return;
+    }
     this.invalidateRoom();
     const version = this.roomVersion;
     this.searching = true; this.searchError = '';
@@ -187,20 +277,39 @@ export class App {
       });
   }
 
-  quoteTransfer(): void {
+  get airportLabel(): string {
+    const airport = this.selectedTicket?.flight.to;
+    return airport?.codeIata ?? airport?.city ?? '';
+  }
+
+  private transferSelection(): TransferRoute | null {
     const airport = this.selectedTicket?.flight.to;
     const hotel = this.selectedHotel;
-    if (!airport || !hotel || airport.latitude == null || airport.longitude == null || hotel.latitude == null || hotel.longitude == null || !this.transferDate || !this.transferTime) {
-      this.searchError = 'Для расчёта трансфера нужны координаты аэропорта и отеля, дата и время. У выбранных предложений координат может не быть.';
+    if (airport?.latitude == null || airport.longitude == null ||
+        hotel?.latitude == null || hotel.longitude == null ||
+        !this.transferDate || this.transferDate.dayBefore(this.today) ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(this.transferTime)) return null;
+
+    const reverse = this.transferRoute === 'Отель → Аэропорт';
+    return {
+      start_datetime: this.localIso(this.transferDate, this.transferTime),
+      start_latitude: reverse ? hotel.latitude : airport.latitude,
+      start_longitude: reverse ? hotel.longitude : airport.longitude,
+      end_latitude: reverse ? airport.latitude : hotel.latitude,
+      end_longitude: reverse ? airport.longitude : hotel.longitude,
+    };
+  }
+
+  quoteTransfer(): void {
+    const route = this.transferSelection();
+    if (!route) {
+      this.searchError = 'Выберите билет и отель с координатами, затем укажите дату и время трансфера.';
       return;
     }
-    const reverse = this.transferRoute === 'Отель → Аэропорт';
-    const start = reverse ? hotel : airport;
-    const end = reverse ? airport : hotel;
     this.invalidateTransfer();
     const version = this.transferVersion;
     this.searching = true; this.searchError = '';
-    this.api.transferQuote({start_datetime: this.localIso(this.transferDate, this.transferTime), start_latitude: start.latitude!, start_longitude: start.longitude!, end_latitude: end.latitude!, end_longitude: end.longitude!})
+    this.api.transferQuote(route)
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.searching = false)).subscribe({
         next: quote => { if (version === this.transferVersion) { this.transferQuote = quote; if (!quote.tariffs.length) this.searchError = 'Доступных тарифов нет.'; } },
         error: error => { if (version === this.transferVersion) this.searchError = apiError(error); },
@@ -215,19 +324,26 @@ export class App {
     return new Date(value).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'});
   }
 
-  private readPendingCreate(): {signature: string; key: string; body: FullTripRequest; preview?: TravelOrder} | null {
+  private readPendingCreate(): PendingBooking | null {
     try {
-      const value = JSON.parse(localStorage.getItem('t-travel-pending-create') ?? 'null');
-      return value && typeof value.signature === 'string' && typeof value.key === 'string' && value.body?.flight && value.body?.insurance && value.body?.simulation ? value : null;
+      const value = JSON.parse(localStorage.getItem(pendingBookingKey) ?? 'null') as PendingBooking | null;
+      if (!value || typeof value.key !== 'string' || !value.body || !value.preview ||
+          !(value.body.ticketId || value.body.hotel || value.body.transfer)) return null;
+      return value;
     } catch { return null; }
   }
 
-  private storePendingCreate(): boolean {
+  private storePendingCreate(value: PendingBooking | null): boolean {
     try {
-      if (this.pendingCreate) localStorage.setItem('t-travel-pending-create', JSON.stringify(this.pendingCreate));
-      else localStorage.removeItem('t-travel-pending-create');
+      if (value) localStorage.setItem(pendingBookingKey, JSON.stringify(value));
+      else localStorage.removeItem(pendingBookingKey);
+      this.pendingCreate = value;
       return true;
     } catch { return false; }
+  }
+
+  get hasPendingCreate(): boolean {
+    return this.pendingCreate !== null;
   }
 
   private readOrderSnapshots(): Record<string, TravelOrder> {
@@ -243,9 +359,11 @@ export class App {
     catch { /* Локальные данные остаются в памяти. */ }
   }
 
-  private storeKnownIds(): void {
-    try { localStorage.setItem('t-travel-booking-ids', JSON.stringify(this.knownIds)); }
-    catch { /* Заказы останутся в памяти до обновления страницы. */ }
+  private storeKnownIds(): boolean {
+    try {
+      localStorage.setItem('t-travel-booking-ids', JSON.stringify(this.knownIds));
+      return true;
+    } catch { return false; }
   }
 
   private readKnownIds(): string[] {
@@ -266,11 +384,13 @@ export class App {
 
   ngOnInit(): void {
     if (this.pendingCreate) {
-      this.orderError = 'Есть сохранённый запрос. Нажмите «Готово», чтобы повторить его без заполнения формы.';
+      this.orderError = 'Есть сохранённый запрос. Нажмите «Повторить отправку», чтобы получить результат.';
     }
     this.refreshOrders();
     timer(API_CONFIG.pollMs, API_CONFIG.pollMs).pipe(
-      filter(() => !this.ordersRequestInFlight && !this.loading && !this.saving && (!!this.connectionError && this.knownIds.length > 0 || this.orders.some(order => order.state === 'pending' || order.state === 'partial' || order.items.some(item => item.state === 'pending')))),
+      filter(() => !this.ordersRequestInFlight && !this.loading && !this.saving &&
+        ((!!this.connectionError && this.knownIds.length > 0) ||
+          this.orders.some(order => order.state === 'pending' || order.state === 'partial'))),
       exhaustMap(() => {
         this.ordersRequestInFlight = true;
         const version = this.mutationVersion;
@@ -296,6 +416,7 @@ export class App {
   }
 
   private updateOrders(orders: TravelOrder[]): void {
+    this.refreshChangedOffers(orders);
     this.orders = orders;
     if (this.currentOrder) this.currentOrder = orders.find(order => order.id === this.currentOrder!.id) ?? null;
     for (const order of orders) this.orderSnapshots[order.id] = order;
@@ -304,6 +425,7 @@ export class App {
   }
 
   private acceptOrder(order: TravelOrder): void {
+    this.refreshChangedOffers([order]);
     this.orders = [order, ...this.orders.filter(existing => existing.id !== order.id)];
     this.currentOrder = order;
     this.orderSnapshots[order.id] = order;
@@ -311,19 +433,27 @@ export class App {
     this.connectionError = '';
   }
 
-  orderAction(event: {kind: BookingKind; alternativeId: string} | null): void {
+  private refreshChangedOffers(orders: TravelOrder[]): void {
+    const changed = orders.flatMap(order => order.items.filter(item =>
+      (item.state === 'cancelled' || item.state === 'booked') &&
+      this.orderSnapshots[order.id]?.items.find(previous => previous.kind === item.kind)?.state !== item.state,
+    ));
+    if (changed.some(item => item.kind === 'flight')) this.searchTickets();
+    if (this.selectedHotel && changed.some(item => item.kind === 'hotel')) this.refreshHotelAvailability();
+  }
+
+  cancelOrder(): void {
     const order = this.currentOrder;
-    if (!order || this.saving) return;
-    if (event) {
-      this.actionError = 'Выбор альтернативы пока не поддерживается API контроллера. Нужен контракт от бэкенда.';
-      return;
-    }
+    if (!order?.canCancel || this.saving) return;
     this.saving = true;
     this.actionError = '';
     this.mutationVersion++;
     this.api.cancelControllerBooking(order.id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving = false)).subscribe({
       next: result => this.acceptOrder(toTravelOrder(result, order)),
-      error: error => this.actionError = apiError(error),
+      error: error => {
+        this.actionError = apiError(error);
+        this.connectionError = this.actionError;
+      },
     });
   }
 
@@ -335,8 +465,6 @@ export class App {
   orderError = '';
   orders: TravelOrder[] = this.knownIds.map(id => this.orderSnapshots[id]).filter((order): order is TravelOrder => !!order);
   currentOrder: TravelOrder | null = null;
-  submitted = false;
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   selectOrder(order: TravelOrder): void {
     if (this.saving) return;
@@ -344,93 +472,20 @@ export class App {
     this.actionError = '';
   }
 
-  get errors(): Record<string, string> {
-    if (!this.submitted) return {};
-    const errors: Record<string, string> = {};
-    const text = (key: string, value: string | null, message: string) => {
-      if (!value?.trim()) errors[key] = message;
-    };
-    const date = (key: string, value: TuiDay | null) => {
-      if (!value) errors[key] = 'Укажите полную дату';
-      else if (value.dayBefore(TuiDay.currentLocal())) errors[key] = 'Дата не должна быть в прошлом';
-    };
-    const quantity = (key: string, value: number | null) => {
-      if (value === null || !Number.isInteger(value) || value < 1 || value > 50) errors[key] = 'Введите целое число от 1 до 50';
-    };
-    text('departure-city', this.departureCity, 'Выберите город отправления');
-    text('arrival-city', this.arrivalCity, 'Выберите город прибытия');
-    if (this.departureCity && this.departureCity === this.arrivalCity) errors['arrival-city'] = 'Города отправления и прибытия должны отличаться';
-    date('departure-date', this.departureDate);
-    quantity('passengers', this.passengers);
-    if (this.roundTrip) {
-      date('return-date', this.returnDate);
-      if (this.departureDate && this.returnDate?.dayBefore(this.departureDate)) errors['return-date'] = 'Возвращение не может быть раньше вылета';
-    }
-    text('hotel-city', this.hotelCity, 'Выберите город');
-    text('hotel-name', this.hotelName, 'Введите название отеля');
-    date('check-in', this.checkIn);
-    date('check-out', this.checkOut);
-    if (this.checkIn && this.checkOut && !this.checkIn.dayBefore(this.checkOut)) errors['check-out'] = 'Выезд должен быть позже заезда';
-    quantity('hotel-guests', this.guests);
-    text('insurance-type', this.insuranceType, 'Выберите тип страховки');
-    text('transfer-route', this.transferRoute, 'Выберите маршрут');
-    text('transfer-airport', this.airport, 'Введите название аэропорта');
-    text('transfer-hotel', this.transferHotel, 'Введите название или адрес отеля');
-    date('transfer-date', this.transferDate);
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.transferTime)) errors['transfer-time'] = 'Укажите время';
-    quantity('transfer-cars', this.cars);
-    return errors;
-  }
-
   createOrder(): void {
     if (this.saving) return;
     this.orderError = '';
-    if (this.pendingCreate) { this.retryPendingBooking(); return; }
-    this.submitted = true;
-    const errors = this.errors;
-    if (Object.keys(errors).length) {
-      this.orderError = 'Заполните обязательные поля и исправьте ошибки.';
-      this.flightOpen = this.flightOpen || ['departure-city', 'arrival-city', 'departure-date', 'return-date', 'passengers'].some(key => errors[key]);
-      this.hotelOpen = this.hotelOpen || ['hotel-city', 'hotel-name', 'check-in', 'check-out', 'hotel-guests'].some(key => errors[key]);
-      this.transferOpen = this.transferOpen || Object.keys(errors).some(key => key.startsWith('transfer-'));
-      setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+    if (this.pendingCreate) {
+      this.sendBooking(this.pendingCreate);
       return;
     }
-    const supported = this.supportedBookingBody();
-    if (!supported?.ticketId || !supported.hotel || !supported.transfer) {
-      this.orderError = 'Выберите билет, номер отеля и тариф трансфера.';
+
+    const body = this.supportedBookingBody();
+    if (!body) {
+      this.orderError = 'Выберите доступный билет, номер или тариф трансфера в результатах поиска.';
       return;
     }
-    const body: FullTripRequest = {
-      ticketId: supported.ticketId,
-      flight: {
-        departureCity: cityValue(this.departureCity!) ?? this.departureCity!,
-        arrivalCity: cityValue(this.arrivalCity!) ?? this.arrivalCity!,
-        departureDate: this.apiDate(this.departureDate!),
-        returnDate: this.roundTrip ? this.apiDate(this.returnDate!) : null,
-        passengers: this.passengers!,
-      },
-      hotel: {
-        ...supported.hotel,
-        city: cityValue(this.hotelCity!) ?? this.hotelCity!,
-        name: this.hotelName.trim(),
-        checkIn: this.apiDate(this.checkIn!),
-        checkOut: this.apiDate(this.checkOut!),
-        guests: this.guests!,
-      },
-      insurance: {type: this.insuranceType},
-      transfer: {
-        ...supported.transfer,
-        route: this.transferRoute,
-        airport: this.airport.trim(),
-        hotel: this.transferHotel.trim(),
-        date: this.apiDate(this.transferDate!),
-        time: this.transferTime,
-        cars: this.cars!,
-      },
-      simulation: structuredClone(this.simulation),
-    };
-    this.sendSupportedBooking(body);
+    this.sendBooking({body, key: crypto.randomUUID(), preview: this.previewSelectedOrder()});
   }
 
   // Идентификаторы берутся только из предложений, выбранных пользователем.
@@ -456,98 +511,73 @@ export class App {
 
     const tariff = this.transferQuote?.tariffs.find(option => option.tariff_id === this.selectedTariffId);
     if (tariff) {
-      const airport = ticket?.flight.to;
-      if (!airport || !hotel || !this.transferDate || !this.transferTime ||
-        !Number.isSafeInteger(tariff.tariff_id) || tariff.tariff_id < 1 ||
-        airport.latitude == null || airport.longitude == null ||
-        hotel.latitude == null || hotel.longitude == null) return null;
-      const reverse = this.transferRoute === 'Отель → Аэропорт';
-      const start = reverse ? hotel : airport;
-      const end = reverse ? airport : hotel;
-      body.transfer = {
-        tariff_id: tariff.tariff_id,
-        start_datetime: this.localIso(this.transferDate, this.transferTime),
-        start_latitude: start.latitude!, start_longitude: start.longitude!,
-        end_latitude: end.latitude!, end_longitude: end.longitude!,
-      };
+      const route = this.transferSelection();
+      if (!route || !Number.isSafeInteger(tariff.tariff_id) || tariff.tariff_id < 1) return null;
+      body.transfer = {tariff_id: tariff.tariff_id, ...route};
     }
     return Object.keys(body).length ? body : null;
   }
 
   private previewSelectedOrder(): TravelOrder {
-    const route = `${this.departureCity ?? 'Откуда'} → ${this.arrivalCity ?? 'Куда'}`;
-    const dates = [this.departureDate && this.apiDate(this.departureDate), this.roundTrip && this.returnDate && this.apiDate(this.returnDate)].filter(Boolean).join(' — ');
     const items: TravelOrder['items'] = [];
     if (this.selectedTicket) items.push({
-      kind: 'flight', name: 'Авиабилеты', detail: route, dates,
-      state: 'pending', time: '', alternatives: [],
+      kind: 'flight', name: 'Авиабилеты', detail: `${this.departureCity} → ${this.arrivalCity}`,
+      dates: this.dateLabel(this.departureDate), state: 'pending', time: '',
     });
     if (this.selectedRoom) items.push({
-      kind: 'hotel', name: 'Отель', detail: this.selectedHotel?.name ?? this.hotelName,
-      dates: [this.checkIn && this.apiDate(this.checkIn), this.checkOut && this.apiDate(this.checkOut)].filter(Boolean).join(' — '),
-      state: 'pending', time: '', alternatives: [],
-    });
-    if (this.insuranceType) items.push({
-      kind: 'insurance', name: 'Страховка', detail: this.insuranceType,
-      dates: '', state: 'pending', time: '', alternatives: [],
+      kind: 'hotel', name: 'Отель', detail: this.selectedHotel?.name ?? '',
+      dates: `${this.dateLabel(this.checkIn)} – ${this.dateLabel(this.checkOut)}`,
+      state: 'pending', time: '',
     });
     if (this.selectedTariffId) items.push({
       kind: 'transfer', name: 'Трансфер', detail: this.transferRoute,
-      dates: this.transferDate ? this.apiDate(this.transferDate) : '',
-      state: 'pending', time: '', alternatives: [],
+      dates: this.dateLabel(this.transferDate), state: 'pending', time: '',
     });
-    return {id: '', summary: 'Поездка', route, dates, state: 'pending', canCancel: false, items, historyKind: 'flight'};
+    return {
+      id: '', summary: 'Поездка', route: items[0].detail, dates: items[0].dates,
+      state: 'pending', canCancel: false, items, historyKind: this.selectedTicket ? 'flight' : 'hotel',
+    };
   }
 
-  // Отправка полной поездки по предложенному расширению API контроллера.
-  private sendSupportedBooking(body: FullTripRequest): void {
-    if (this.saving) return;
-    const signature = JSON.stringify(body);
-    if (this.pendingCreate && this.pendingCreate.signature !== signature) {
-      this.orderError = 'Сначала нужно разрешить результат предыдущего запроса.';
-      return;
-    }
-    const pending = this.pendingCreate ?? {signature, key: crypto.randomUUID(), body, preview: this.previewSelectedOrder()};
-    this.pendingCreate = pending;
-    if (!this.storePendingCreate()) {
+  private sendBooking(pending: PendingBooking): void {
+    if (!this.storePendingCreate(pending)) {
       this.orderError = 'Не удалось сохранить запрос для безопасного повтора. Бронирование не отправлено.';
       return;
     }
     this.saving = true;
     this.mutationVersion++;
-    this.api.createFullTrip(pending.body, pending.key)
+    this.api.createBooking(pending.body, pending.key)
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving = false))
       .subscribe({
         next: response => {
           const booking = response.body;
-          if (response.status !== 202 || !booking || typeof booking.id !== 'string' || !booking.steps?.some(step => step.service === 'insurance')) {
-            this.orderError = 'Сервер вернул неожиданный ответ. Запрос сохранён для проверки и повтора.';
+          const location = response.headers.get('Location');
+          if (response.status !== 202 || !booking || typeof booking.id !== 'string' ||
+              !/^[1-9][0-9]{0,18}$/.test(booking.id) || location !== `/api/composite-bookings/${booking.id}` ||
+              !Array.isArray(booking.steps) || !booking.steps.length) {
+            this.orderError = 'Подтверждение заказа не получено. Нажмите «Повторить отправку» для проверки.';
             return;
           }
           if (!this.knownIds.includes(booking.id)) this.knownIds.unshift(booking.id);
-          this.storeKnownIds();
-          this.acceptOrder(toTravelOrder(booking, pending.preview ? {...pending.preview, id: booking.id} : undefined));
-          this.pendingCreate = null;
-          this.storePendingCreate();
+          this.acceptOrder(toTravelOrder(booking, pending.preview));
+          if (!this.storeKnownIds() || !this.storePendingCreate(null)) {
+            this.orderError = 'Заказ принят, но его не удалось сохранить в истории. Повторная отправка вернёт тот же заказ.';
+            return;
+          }
+          this.selectedTicket = null;
+          this.invalidateTransfer();
+          this.invalidateRoom();
           this.orderError = '';
         },
         error: error => {
-          this.orderError = error instanceof HttpErrorResponse && error.status === 404
-            ? 'Бэкенд ещё не добавил API полной поездки.' : apiError(error);
-          if (error instanceof HttpErrorResponse && [400, 404, 409, 422].includes(error.status)) {
-            // Контроллер подтвердил отказ; этот запрос не нужно повторять с прежним ключом.
-            this.pendingCreate = null;
-            this.storePendingCreate();
+          if (error instanceof HttpErrorResponse && [400, 404, 405, 409, 422].includes(error.status)) {
+            this.storePendingCreate(null);
+            this.orderError = apiError(error);
+          } else {
+            this.orderError = 'Ответ на запрос не получен. Нажмите «Повторить отправку», чтобы проверить заказ.';
           }
-          // Сбой сети/таймаут/503 оставляет исходное тело и ключ для безопасного повтора.
         },
       });
-  }
-
-  // Кнопка «Готово» повторяет сохранённый запрос после перезагрузки без полей формы.
-  retryPendingBooking(): void {
-    if (!this.pendingCreate || this.saving) return;
-    this.sendSupportedBooking(this.pendingCreate.body);
   }
 
   private apiDate(day: TuiDay): string {
@@ -561,48 +591,40 @@ export class App {
   checkIn: TuiDay | null = null;
   checkOut: TuiDay | null = null;
   guests: number | null = 1;
-  insuranceType = '';
-  readonly insuranceTypes = ['Базовая', 'Расширенная'];
-  transferRoute = '';
+  transferRoute = 'Аэропорт → Отель';
   readonly transferRoutes = ['Аэропорт → Отель', 'Отель → Аэропорт'];
-  airport = '';
-  transferHotel = '';
   transferDate: TuiDay | null = null;
   transferTime = '';
-  cars: number | null = 1;
 
   private hotelCityEdited = false;
-  private transferHotelEdited = false;
 
   setArrivalCity(value: string | null): void {
     this.arrivalCity = value;
     this.invalidateFlight();
-    if (!this.hotelCityEdited) { this.hotelCity = value; this.invalidateHotel(); }
+    this.searchTickets();
+    if (!this.hotelCityEdited) {
+      this.hotelCity = value;
+      this.searchHotels();
+    }
   }
 
   setHotelCity(value: string | null): void {
     this.hotelCity = value;
-    this.invalidateHotel();
+    this.searchHotels();
     this.hotelCityEdited = true;
   }
 
   setHotelName(value: string): void {
     this.hotelName = value;
     this.invalidateHotel();
-    if (!this.transferHotelEdited) this.transferHotel = value;
-  }
-
-  setTransferHotel(value: string): void {
-    this.transferHotel = value;
-    this.invalidateTransfer();
-    this.transferHotelEdited = true;
   }
 
   setCheckIn(value: TuiDay | null): void {
-    this.checkIn = value;
+    this.checkIn = value && !this.arrivalCalendar.disabled(value) ? value : null;
+    this.checkOut = null;
     this.invalidateRoom();
-    this.earliestCheckOut = (value || this.today).append({day: 1});
-    if (this.checkOut?.dayBefore(this.earliestCheckOut)) this.checkOut = null;
+    this.earliestCheckOut = (this.checkIn || this.today).append({day: 1});
+    this.loadHotelDates('departure', this.earliestCheckOut);
   }
 
   dateLabel(value: TuiDay | null): string {
@@ -617,21 +639,16 @@ export class App {
   }
 
   flightOpen = false;
-  roundTrip = true;
   departureCity: string | null = null;
   arrivalCity: string | null = null;
   departureDate: TuiDay | null = null;
-  returnDate: TuiDay | null = null;
-  passengers: number | null = 1;
   readonly today = TuiDay.currentLocal();
   earliestCheckOut = this.today.append({day: 1});
   readonly cities = CITIES.map(city => city.label);
 
   setDepartureDate(value: TuiDay | null): void {
-    this.departureDate = value;
-    this.invalidateFlight();
-    if (value && this.returnDate?.dayBefore(value)) {
-      this.returnDate = null;
-    }
+    this.departureDate = value && !this.flightDateDisabled(value) ? value : null;
+    if (this.departureDate) this.flightMonth = this.departureDate;
+    this.showTicketsForDate();
   }
 }

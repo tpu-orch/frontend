@@ -30,38 +30,11 @@
         </article>
       }
     </div>
-    @if (hasError) {
-      <div class="booking-info"><img src="orders/img24PxTuiIconInfoCircleLarge.svg" alt="" /><div><p>Некоторые компоненты не были забронированы.</p><small>Предлагаем выбрать другой вариант ниже или отменить бронирование.</small></div></div>
-      @if (activeFailedItem; as item) {
-      <section class="booking-alternatives" [attr.aria-label]="'Альтернативы: ' + item.name">
-        <h2>Выбрать альтернативу</h2>
-        @if (failedItems.length > 1) {
-          <div class="alternative-switcher" role="group" aria-label="Услуга для замены">
-            @for (failed of failedItems; track failed.kind) {
-              <button type="button" [attr.aria-pressed]="item.kind === failed.kind"
-                (click)="activeAlternativeKind = failed.kind">{{ failed.name }}</button>
-            }
-          </div>
-        }
-        @if (!item.alternatives.length) { <p>Доступных альтернатив пока нет.</p> }
-        <div class="alternative-options">
-          @for (alternative of item.alternatives; track alternative.id) {
-            <label class="alternative-option">
-              <span><strong>{{ alternative.name }}</strong><small>{{ alternative.note }}</small></span>
-              <input tuiCheckbox type="checkbox" size="s"
-                [ngModel]="selectedAlternative(item.kind) === alternative.id"
-                (ngModelChange)="selectAlternative(item.kind, alternative.id, $event)" />
-            </label>
-          }
-        </div>
-        <div class="alternative-actions">
-          <button class="choose-alternative" tuiButton type="button" size="m" (click)="chooseAlternative(item.kind)" [disabled]="busy || !selectedAlternative(item.kind)">Выбрать вариант</button>
-          <button [disabled]="busy || !order.canCancel" class="cancel-booking" tuiButton type="button" appearance="outline" size="m" (click)="cancel()">Отменить бронирование</button>
-        </div>
-      </section>
-      }
-    }
   @if (error) { <p role="alert">{{ error }}</p> }
   @if (busy) { <p role="status">Отправляем запрос…</p> }
-  @if (!hasError && order.canCancel) { <button tuiButton type="button" appearance="outline" [disabled]="busy" (click)="cancel()">Отменить бронирование</button> }
+  @if (order.canCancel) {
+    <button tuiButton type="button" appearance="outline" [disabled]="busy" (click)="cancel()">
+      {{ state === 'partial' ? 'Повторить отмену' : 'Отменить бронирование' }}
+    </button>
+  }
 </section>

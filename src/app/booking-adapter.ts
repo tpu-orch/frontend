@@ -2,7 +2,7 @@ import {ControllerBooking} from './controller.models';
 import {BookingItem, BookingKind, BookingState, OrderState, TravelOrder} from './travel.models';
 
 const serviceNames: Record<ControllerBooking['steps'][number]['service'], [BookingKind, string]> = {
-  ticket: ['flight', 'Авиабилеты'], hotel: ['hotel', 'Отель'], transfer: ['transfer', 'Трансфер'], insurance: ['insurance', 'Страховка'],
+  ticket: ['flight', 'Авиабилеты'], hotel: ['hotel', 'Отель'], transfer: ['transfer', 'Трансфер'],
 };
 
 const stepStates: Record<ControllerBooking['steps'][number]['status'], BookingState> = {
@@ -31,7 +31,7 @@ export function toTravelOrder(booking: ControllerBooking, previous?: TravelOrder
     return {
       kind, name, detail: step.error?.message ?? prior?.detail ?? `Статус: ${step.status}`,
       dates: prior?.dates ?? '', state: stepStates[step.status],
-      time: step.status.replaceAll('_', ' '), alternatives: prior?.alternatives ?? [],
+      time: step.status.replaceAll('_', ' '),
     };
   });
   return {
