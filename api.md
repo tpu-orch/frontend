@@ -1,4 +1,6 @@
-## Создание поездки
+## Предложение по расширению создания поездки
+
+Ниже черновик расширения API. В текущем контракте создание заказа принимает `ticketId`, `hotel` и `transfer`. Дополнительные поля из черновика, в том числе `flight`, `insurance` и `simulation`, API отклоняет. [Действующий контракт контроллера](https://tpu-orch.github.io/travel-api-docs/?doc=controller-openapi#/)
 
 Расширить существующий `POST /api/composite-bookings`
 
