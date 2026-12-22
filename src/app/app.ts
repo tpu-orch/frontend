@@ -75,7 +75,7 @@ export class App {
   private hotelVersion = 0;
   private roomVersion = 0;
   private transferVersion = 0;
-  private historyFetchFailed = false;
+  private readonly failedOrderIds = new Set<string>();
   private availableTickets: TicketOption[] = [];
   flightMonth = TuiMonth.currentLocal();
   flightDateDisabled: (day: TuiDay) => boolean = () => true;
@@ -373,12 +373,18 @@ export class App {
     } catch { return []; }
   }
 
-  private fetchKnownOrders() {
-    this.historyFetchFailed = false;
-    if (!this.knownIds.length) return of([] as TravelOrder[]);
-    return forkJoin(this.knownIds.map(id => this.api.controllerBooking(id).pipe(
-      map(booking => toTravelOrder(booking, this.orders.find(order => order.id === id) ?? this.orderSnapshots[id])),
-      catchError(error => { this.historyFetchFailed = true; this.connectionError = apiError(error); return of(this.orders.find(order => order.id === id) ?? this.orderSnapshots[id] ?? null); }),
+  private fetchKnownOrders(ids = this.knownIds) {
+    if (!ids.length) return of([] as TravelOrder[]);
+    return forkJoin(ids.map(id => this.api.controllerBooking(id).pipe(
+      map(booking => {
+        this.failedOrderIds.delete(id);
+        return toTravelOrder(booking, this.orderSnapshots[id]);
+      }),
+      catchError(error => {
+        this.failedOrderIds.add(id);
+        this.connectionError = apiError(error);
+        return of(this.orderSnapshots[id] ?? null);
+      }),
     ))).pipe(map(orders => orders.filter((order): order is TravelOrder => order !== null)));
   }
 
@@ -387,21 +393,32 @@ export class App {
       this.orderError = 'Есть сохранённый запрос. Нажмите «Повторить отправку», чтобы получить результат.';
     }
     this.refreshOrders();
+    const historyPollEvery = Math.ceil(API_CONFIG.historyPollMs / API_CONFIG.pollMs);
     timer(API_CONFIG.pollMs, API_CONFIG.pollMs).pipe(
-      filter(() => !this.ordersRequestInFlight && !this.loading && !this.saving &&
-        ((!!this.connectionError && this.knownIds.length > 0) ||
-          this.orders.some(order => order.state === 'pending' || order.state === 'partial'))),
-      exhaustMap(() => {
+      map(tick => {
+        const refreshHistory = (tick + 1) % historyPollEvery === 0;
+        const ids = new Set(this.orders.filter(order => order.state === 'pending' ||
+          (refreshHistory && order.state === 'partial')).map(order => order.id));
+        if (refreshHistory) {
+          for (const id of this.failedOrderIds) ids.add(id);
+        }
+        return [...ids];
+      }),
+      filter(ids => ids.length > 0 && !this.ordersRequestInFlight && !this.loading && !this.saving),
+      exhaustMap(ids => {
         this.ordersRequestInFlight = true;
         const version = this.mutationVersion;
-        return this.fetchKnownOrders().pipe(
+        return this.fetchKnownOrders(ids).pipe(
           finalize(() => this.ordersRequestInFlight = false),
           filter(() => version === this.mutationVersion),
           catchError(error => { this.connectionError = apiError(error); return EMPTY; }),
         );
       }),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe(orders => this.updateOrders(orders));
+    ).subscribe(orders => {
+      const byId = new Map([...this.orders, ...orders].map(order => [order.id, order]));
+      this.updateOrders(this.knownIds.map(id => byId.get(id)).filter(order => order !== undefined));
+    });
   }
 
   refreshOrders(): void {
@@ -421,7 +438,7 @@ export class App {
     if (this.currentOrder) this.currentOrder = orders.find(order => order.id === this.currentOrder!.id) ?? null;
     for (const order of orders) this.orderSnapshots[order.id] = order;
     this.storeOrderSnapshots();
-    if (!this.historyFetchFailed) this.connectionError = '';
+    if (!this.failedOrderIds.size) this.connectionError = '';
   }
 
   private acceptOrder(order: TravelOrder): void {
@@ -430,7 +447,8 @@ export class App {
     this.currentOrder = order;
     this.orderSnapshots[order.id] = order;
     this.storeOrderSnapshots();
-    this.connectionError = '';
+    this.failedOrderIds.delete(order.id);
+    if (!this.failedOrderIds.size) this.connectionError = '';
   }
 
   private refreshChangedOffers(orders: TravelOrder[]): void {
@@ -451,6 +469,7 @@ export class App {
     this.api.cancelControllerBooking(order.id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving = false)).subscribe({
       next: result => this.acceptOrder(toTravelOrder(result, order)),
       error: error => {
+        this.failedOrderIds.add(order.id);
         this.actionError = apiError(error);
         this.connectionError = this.actionError;
       },
@@ -533,16 +552,16 @@ export class App {
     const items: TravelOrder['items'] = [];
     if (this.selectedTicket) items.push({
       kind: 'flight', name: 'Авиабилеты', detail: `${this.departureCity} → ${this.arrivalCity}`,
-      dates: this.dateLabel(this.departureDate), state: 'pending', time: '',
+      dates: this.dateLabel(this.departureDate), state: 'pending',
     });
     if (this.selectedRoom) items.push({
       kind: 'hotel', name: 'Отель', detail: this.selectedHotel?.name ?? '',
       dates: `${this.dateLabel(this.checkIn)} – ${this.dateLabel(this.checkOut)}`,
-      state: 'pending', time: '',
+      state: 'pending',
     });
     if (this.selectedTariffId) items.push({
       kind: 'transfer', name: 'Трансфер', detail: this.transferRoute,
-      dates: this.dateLabel(this.transferDate), state: 'pending', time: '',
+      dates: this.dateLabel(this.transferDate), state: 'pending',
     });
     return {
       id: '', summary: 'Поездка', route: items[0].detail, dates: items[0].dates,

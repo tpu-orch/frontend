@@ -13,19 +13,18 @@
             <img class="circle" [src]="'orders/' + assets[item.kind][0] + '.svg'" alt="" />
             <img class="symbol" [src]="'orders/' + assets[item.kind][1] + '.svg'" alt="" />
           </div>
-          <div class="booking-copy"><h3>{{ item.name }}</h3><p>{{ item.detail }}</p><p>{{ item.dates }}</p></div>
+          <div class="booking-copy"><h3>{{ item.name }}</h3><p>{{ item.error || item.detail }}</p><p>{{ item.dates }}</p></div>
           <div class="booking-status">
-            <span [class]="'status-pill ' + item.state">
+            <span [class]="'status-pill ' + item.state" [class.waiting]="item.serverStatus === 'NOT_STARTED'">
               @if (item.state === 'booked') { <img src="orders/img24PxTuiIconCheckCircleLarge.svg" alt="" /> }
-              @if (item.state === 'pending' || item.state === 'error') {
+              @if ((item.state === 'pending' && item.serverStatus !== 'NOT_STARTED') || item.state === 'error') {
                 <span class="status-icon" aria-hidden="true">
                   <img [src]="item.state === 'pending' ? 'orders/imgVector12.svg' : 'orders/imgVector20.svg'" alt="" />
                   <img [src]="item.state === 'pending' ? 'orders/imgVector13.svg' : 'orders/imgVector21.svg'" alt="" />
                 </span>
               }
-              {{ labels[item.state] }}
+              {{ stepLabel(item) }}
             </span>
-            <time>{{ item.time }}</time>
           </div>
         </article>
       }

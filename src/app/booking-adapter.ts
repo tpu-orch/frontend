@@ -29,9 +29,9 @@ export function toTravelOrder(booking: ControllerBooking, previous?: TravelOrder
     const [kind, name] = serviceNames[step.service];
     const prior = previous?.items.find(item => item.kind === kind);
     return {
-      kind, name, detail: step.error?.message ?? prior?.detail ?? `Статус: ${step.status}`,
+      kind, name, detail: prior?.detail.startsWith('Статус: ') ? '' : prior?.detail ?? '',
       dates: prior?.dates ?? '', state: stepStates[step.status],
-      time: step.status.replaceAll('_', ' '),
+      serverStatus: step.status, error: step.error?.message,
     };
   });
   return {
